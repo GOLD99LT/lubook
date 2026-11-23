@@ -43,6 +43,7 @@
 ```
 lubook-monorepo/                    # 根包（原 hardware-handbook-monorepo）
 ├─ apps/
+│  ├─ registry.json                 # 四个 app 的装配契约与质量策略（ADR-0016）
 │  ├─ portal/                      # 极简门户（占根 base，品牌「路书」首页）
 │  │  ├─ docs/
 │  │  │  ├─ index.md               # 渲染 PortalHome（品牌 + 分册卡片）
@@ -141,6 +142,7 @@ interface ContentDoc {
 - `@lubook/content-core`：见第 3 节。
 - `@lubook/learning`：见第 5 节。
 - `packages/tooling`（Python）：`build_pages_bundle.py`（bundle 组装）、`verify_all.py`（遍历 apps）、`freeze_manifest.py`、`build_single_html.py`、`run_quality.py` 等均按 `--app/--src/--out` 参数化；读 manifest 对账。
+- `apps/registry.json` 是 appId、slug、workspace 包名、内容类型、文档目录和质量策略的唯一登记表，Python 工具与 CI 从它枚举 app。
 - 边界铁律：共享包**不得**读取 `apps/<app>` 私有路径；app 只能通过包 API 使用，不改包内部文件。
 - 生成物统一在 `.generated/`（`<app>-content-manifest`、sidebar、catalog），不入库；缓存按 `内容 checksum + lockfile + toolchain 版本` 失效（B12 完整化在 Backlog）。
 

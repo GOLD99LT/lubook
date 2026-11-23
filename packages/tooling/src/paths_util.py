@@ -1,20 +1,17 @@
 # -*- coding: utf-8 -*-
 """
-paths_util.py — packages/tooling 共享路径默认值（纯 Python 标准库，零第三方依赖）。
+paths_util.py — packages/tooling 共享路径和 app registry。
 
-按 ARCHITECTURE §4 / ADR-0006：脚本参数化 --app/--src/--out/--vendor，默认对 hardware 等价：
-  - app    = 'hardware'
-  - src    = <repo_root>/apps/hardware/docs
-  - vendor = <repo_root>/packages/tooling/vendor
-未传参时默认值与硬件分册当前布局等价，保证 run_quality.py --app hardware 可跑通。
+所有 app 的 slug、包名、内容类型和文档目录都来自 apps/registry.json。
+这个模块只使用 Python 标准库，供质检、离线构建、bundle 和 CI 共用。
 """
-import os
-import shutil
 import argparse
+import json
+import os
+import re
+import shutil
 
-# packages/tooling/src
 HERE = os.path.dirname(os.path.abspath(__file__))
-# packages/tooling
 TOOLING_DIR = os.path.dirname(HERE)
 
 
@@ -31,19 +28,19 @@ def find_repo_root(start=None):
 
 
 REPO_ROOT = find_repo_root()
-# P2 起内容在 apps/<slug>/docs；品牌重命名后硬件分册为 apps/hardware/docs
+REGISTRY_PATH = os.path.join(REPO_ROOT, 'apps', 'registry.json')
 DEFAULT_SRC = os.path.join(REPO_ROOT, 'apps', 'hardware', 'docs')
 DEFAULT_VENDOR = os.path.join(TOOLING_DIR, 'vendor')
 DEFAULT_OUT_DIST = os.path.join(REPO_ROOT, 'dist')
+_SLUG_RE = re.compile(r'^[a-z0-9]+(?:-[a-z0-9]+)*$')
+_REGISTRY_KEYS = {
+    'appId', 'slug', 'kind', 'packageName', 'title', 'description',
+    'docsDir', 'available', 'content', 'skipGrounds'
+}
 
 
 def pnpm_cmd():
-    """返回调用 pnpm 的命令前缀（列表）。
-
-    有的机器只装了 corepack、没有独立的 pnpm 可执行文件（Windows 上尤其常见），
-    直接 subprocess 调 'pnpm' 会抛 FileNotFoundError/ WinError 2。
-    这里按 pnpm -> pnpm.cmd -> corepack pnpm 的顺序回退。
-    """
+    """返回调用 pnpm 的命令前缀列表。"""
     for name in ('pnpm', 'pnpm.cmd', 'pnpm.CMD', 'pnpm.exe'):
         p = shutil.which(name)
         if p:
@@ -54,16 +51,133 @@ def pnpm_cmd():
             return [p, 'pnpm']
     return ['pnpm']
 
+
+def _require_string(entry, key):
+    value = entry.get(key)
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError('registry entry %r field %r must be a non-empty string' % (entry, key))
+    return value
+
+
+def validate_registry(data, repo_root=None):
+    """验证 registry 结构，并在给出 repo_root 时验证 app 文件契约。"""
+    if not isinstance(data, dict) or data.get('schemaVersion') != 1:
+        raise ValueError('apps/registry.json must have schemaVersion=1')
+    entries = data.get('apps')
+    if not isinstance(entries, list) or not entries:
+        raise ValueError('apps/registry.json must contain a non-empty apps array')
+
+    seen_app_ids = set()
+    seen_slugs = set()
+    seen_packages = set()
+    normalized = []
+    for entry in entries:
+        if not isinstance(entry, dict):
+            raise ValueError('each registry entry must be an object')
+        unknown = set(entry) - _REGISTRY_KEYS
+        missing = _REGISTRY_KEYS - set(entry)
+        if unknown:
+            raise ValueError('registry entry has unknown fields: %s' % ', '.join(sorted(unknown)))
+        if missing:
+            raise ValueError('registry entry is missing fields: %s' % ', '.join(sorted(missing)))
+
+        app_id = _require_string(entry, 'appId')
+        slug = _require_string(entry, 'slug')
+        kind = _require_string(entry, 'kind')
+        package_name = _require_string(entry, 'packageName')
+        docs_dir = _require_string(entry, 'docsDir')
+        _require_string(entry, 'title')
+        _require_string(entry, 'description')
+
+        if app_id in seen_app_ids:
+            raise ValueError('duplicate appId: %s' % app_id)
+        if slug in seen_slugs:
+            raise ValueError('duplicate slug: %s' % slug)
+        if package_name in seen_packages:
+            raise ValueError('duplicate packageName: %s' % package_name)
+
+        if app_id != slug:
+            raise ValueError('appId and slug must match: %s != %s' % (app_id, slug))
+        if not _SLUG_RE.fullmatch(slug):
+            raise ValueError('invalid app slug: %s' % slug)
+        if kind not in ('portal', 'content'):
+            raise ValueError('invalid app kind for %s: %s' % (slug, kind))
+        if package_name != '@lubook/' + slug:
+            raise ValueError('packageName must match @lubook/<slug> for %s' % slug)
+        expected_docs_dir = os.path.join('apps', slug, 'docs').replace(os.sep, '/')
+        if docs_dir != expected_docs_dir:
+            raise ValueError('docsDir must be %s for %s' % (expected_docs_dir, slug))
+        for key in ('available', 'content', 'skipGrounds'):
+            if not isinstance(entry[key], bool):
+                raise ValueError('registry entry %s field %s must be boolean' % (slug, key))
+        if (kind == 'content') != entry['content']:
+            raise ValueError('kind/content mismatch for %s' % slug)
+        if kind == 'portal' and slug != 'portal':
+            raise ValueError('the portal entry must use slug portal')
+        if kind == 'content' and slug == 'portal':
+            raise ValueError('portal cannot be a content app')
+
+        seen_app_ids.add(app_id)
+        seen_slugs.add(slug)
+        seen_packages.add(package_name)
+        normalized.append(dict(entry))
+
+    if not any(entry['slug'] == 'portal' for entry in normalized):
+        raise ValueError('registry must contain a portal entry')
+
+    if repo_root is not None:
+        for entry in normalized:
+            app_dir = os.path.join(repo_root, 'apps', entry['slug'])
+            if not os.path.isdir(app_dir):
+                raise ValueError('registry app directory missing: %s' % app_dir)
+            package_path = os.path.join(app_dir, 'package.json')
+            if not os.path.isfile(package_path):
+                raise ValueError('registry package.json missing: %s' % package_path)
+            try:
+                with open(package_path, encoding='utf-8') as f:
+                    package = json.load(f)
+            except (OSError, json.JSONDecodeError) as exc:
+                raise ValueError('cannot read %s: %s' % (package_path, exc)) from exc
+            if package.get('name') != entry['packageName']:
+                raise ValueError(
+                    'package name mismatch for %s: expected %s, got %s' %
+                    (entry['slug'], entry['packageName'], package.get('name'))
+                )
+            docs_path = os.path.join(repo_root, entry['docsDir'].replace('/', os.sep))
+            if not os.path.isdir(docs_path):
+                raise ValueError('registry docs directory missing: %s' % docs_path)
+            if entry['content'] and not os.path.isfile(os.path.join(docs_path, 'SUMMARY.md')):
+                raise ValueError('content app %s is missing SUMMARY.md' % entry['slug'])
+
+    return normalized
+
+
+def load_app_registry(path=REGISTRY_PATH, repo_root=REPO_ROOT):
+    """读取并严格验证 app registry。"""
+    try:
+        with open(path, encoding='utf-8-sig') as f:
+            data = json.load(f)
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ValueError('cannot read app registry %s: %s' % (path, exc)) from exc
+    return validate_registry(data, repo_root=repo_root)
+
+
+def list_app_records():
+    """返回按 registry 顺序排列的 app 记录。"""
+    return load_app_registry()
+
+
+def app_record(app):
+    """返回一个 app 记录，未知 slug 直接失败。"""
+    for entry in list_app_records():
+        if entry['slug'] == app:
+            return entry
+    raise ValueError('unknown app slug: %s' % app)
+
+
 def list_apps():
-    """返回 apps/ 下含 package.json 的分册 slug 列表（按目录名排序，含 portal）。"""
-    apps_dir = os.path.join(REPO_ROOT, 'apps')
-    if not os.path.isdir(apps_dir):
-        return []
-    out = []
-    for name in sorted(os.listdir(apps_dir)):
-        if os.path.isfile(os.path.join(apps_dir, name, 'package.json')):
-            out.append(name)
-    return out
+    """返回 registry 中的 app slug 列表。"""
+    return [entry['slug'] for entry in list_app_records()]
 
 
 def app_src(app):
@@ -77,11 +191,9 @@ def app_dist(app):
 
 
 def add_common_args(parser=None, out_default=None):
-    """给 ArgumentParser 追加 --app/--src/--out/--vendor 四个通用参数。
-    未显式传 --src 时，--src 随 --app 派生（apps/<app>/docs）。"""
+    """给 ArgumentParser 追加 --app/--src/--out/--vendor 四个通用参数。"""
     p = parser or argparse.ArgumentParser()
-    p.add_argument('--app', default='hardware',
-                   help='应用 slug（默认 hardware）')
+    p.add_argument('--app', default='hardware', help='应用 slug（默认 hardware）')
     p.add_argument('--src', default=None,
                    help='内容源目录（默认 apps/<app>/docs）')
     p.add_argument('--out', default=out_default,

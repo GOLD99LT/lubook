@@ -16,7 +16,7 @@ import os, sys, subprocess, shutil
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from paths_util import REPO_ROOT, list_apps, app_src, pnpm_cmd
+from paths_util import REPO_ROOT, list_app_records, app_src, pnpm_cmd
 
 
 def find_pnpm():
@@ -30,9 +30,7 @@ def run(cmd, cwd, env):
 
 
 def main():
-    apps = list_apps()
-    if 'portal' in apps:
-        apps = ['portal'] + [a for a in apps if a != 'portal']
+    app_records = list_app_records()
 
     env = dict(os.environ)
     env['PYTHONUTF8'] = '1'
@@ -42,8 +40,9 @@ def main():
     failures = []
     summary = []
 
-    for app in apps:
-        is_content = os.path.exists(os.path.join(app_src(app), 'SUMMARY.md'))
+    for record in app_records:
+        app = record['slug']
+        is_content = record['content']
 
         print('\n========== verify app=%s（内容 app=%s）==========' % (app, is_content))
 
@@ -90,7 +89,7 @@ def main():
             # 接地符号检查只对电子原理图分册有意义（hardware）；MCU/Linux 的框图、
             # 时序图、状态机本来就没有接地符号，套用只会产生假告警。
             _q = [sys.executable, 'run_quality.py', '--app', app]
-            if app != 'hardware':
+            if record['skipGrounds']:
                 _q.append('--skip-grounds')
             rc = run(_q, REPO_ROOT, env)
             if rc != 0:

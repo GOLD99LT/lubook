@@ -20,7 +20,7 @@ import os, sys, shutil, subprocess, argparse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from paths_util import REPO_ROOT, list_apps, app_dist, pnpm_cmd
+from paths_util import REPO_ROOT, list_app_records, app_dist, pnpm_cmd
 
 
 def normalize_base(vp):
@@ -111,10 +111,20 @@ def main():
     vp = normalize_base(vp_raw)
     out = guard_out(args.out or os.path.join(REPO_ROOT, '.bundle'), args.force_out)
 
-    apps = args.apps.split(',') if args.apps else list_apps()
-    apps = [a.strip() for a in apps if a.strip()]
-    if 'portal' in apps:
-        apps = ['portal'] + [a for a in apps if a != 'portal']
+    if args.apps:
+        requested = [a.strip() for a in args.apps.split(',') if a.strip()]
+        records_by_slug = {record['slug']: record for record in list_app_records()}
+        unknown = [app for app in requested if app not in records_by_slug]
+        if unknown:
+            sys.exit('[bundle] 未知 app：%s' % ', '.join(unknown))
+        records = [records_by_slug[app] for app in requested]
+    else:
+        records = list_app_records()
+    if any(record['slug'] == 'portal' for record in records):
+        portal = [record for record in records if record['slug'] == 'portal']
+        others = [record for record in records if record['slug'] != 'portal']
+        records = portal + others
+    apps = [record['slug'] for record in records]
 
     env = dict(os.environ)
     env['VP_BASE'] = vp

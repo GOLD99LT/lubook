@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "apps": [
+    {
+      "appId": "portal",
+      "slug": "portal",
+      "kind": "portal",
+      "packageName": "@lubook/portal",
+      "title": "路书",
+      "description": "路先生知识手册：硬件、嵌入式软件、嵌入式 Linux 等多领域学习手册合集。",
+      "docsDir": "apps/portal/docs",
+      "available": true,
+      "content": false,
+      "skipGrounds": true
+    },
+    {
+      "appId": "hardware",
+      "slug": "hardware",
+      "kind": "content",
+      "packageName": "@lubook/hardware",
+      "title": "硬件工程师手册",
+      "description": "从电路基础到电源、PCB 与 EMC 的硬件工程学习手册。",
+      "docsDir": "apps/hardware/docs",
+      "available": true,
+      "content": true,
+      "skipGrounds": false
+    },
+    {
+      "appId": "embedded",
+      "slug": "embedded",
+      "kind": "content",
+      "packageName": "@lubook/embedded",
+      "title": "嵌入式软件手册（MCU）",
+      "description": "Cortex-M 裸机、HAL、RTOS 任务调度、外设驱动与 MCU 软件工程实践。",
+      "docsDir": "apps/embedded/docs",
+      "available": true,
+      "content": true,
+      "skipGrounds": true
+    },
+    {
+      "appId": "embedded-linux",
+      "slug": "embedded-linux",
+      "kind": "content",
+      "packageName": "@lubook/embedded-linux",
+      "title": "嵌入式 Linux 手册",
+      "description": "Cortex-A、交叉编译、启动链、设备树、内核驱动、Buildroot/Yocto 与 OTA。",
+      "docsDir": "apps/embedded-linux/docs",
+      "available": true,
+      "content": true,
+      "skipGrounds": true
+    }
+  ]
+}

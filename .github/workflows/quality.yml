@@ -140,10 +140,8 @@ jobs:
           set -e
           APP="${{ matrix.app }}"
           if [ -f "apps/$APP/docs/SUMMARY.md" ]; then
-            # 接地符号检查只对电子原理图分册有意义（hardware）：
-            # MCU/Linux 的框图、时序图、状态机本来就没有接地符号。
-            EXTRA=""
-            if [ "$APP" != "hardware" ]; then EXTRA="--skip-grounds"; fi
+            # 接地检查策略来自 apps/registry.json，避免 CI 另维护一份 app 列表。
+            EXTRA="$(APP="$APP" python -c 'import os,sys; sys.path.insert(0, "packages/tooling/src"); from paths_util import app_record; print("--skip-grounds" if app_record(os.environ["APP"])["skipGrounds"] else "")')"
             python run_quality.py --app "$APP" $EXTRA
           else
             echo "app=$APP 无 SUMMARY.md（门户类），跳过内容检查"
