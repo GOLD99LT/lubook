@@ -50,14 +50,14 @@
 
 ---
 
-## 4. 分册目录（规划）
+## 4. 分册目录（当前状态）
 
 | slug | 中文分册 | 状态 | URL |
 |---|---|---|---|
 | `portal` | 路书（门户 / 总入口） | 重命名时建**极简版**（品牌 + 分册卡片），后续增强 | `/lubook/` |
 | `hardware` | 硬件工程师手册（硬件篇） | 已上线（原 `handbook` 改名，内容零改动） | `/lubook/hardware/` |
-| `embedded` | 嵌入式软件开发手册（MCU / Cortex-M） | P4 试点（5 章） | `/lubook/embedded/` |
-| `embedded-linux` | 嵌入式 Linux 开发手册（Cortex-A） | P4 与 MCU 并行试点（4 章） | `/lubook/embedded-linux/` |
+| `embedded` | 嵌入式软件开发手册（MCU / Cortex-M） | 已接入，42 章 | `/lubook/embedded/` |
+| `embedded-linux` | 嵌入式 Linux 开发手册（Cortex-A） | 已接入，35 章 | `/lubook/embedded-linux/` |
 | 未来候选 | `fpga`、`power-electronics`、`pcb-emc`、`test-measurement`、`signal-integrity`、`algorithms-control` … | 按需立项，走 §6 checklist | `/lubook/<slug>/` |
 | 外部独立站点 | 不建 app，在门户以**外链卡片**（必要时 iframe）聚合 | 门户增强阶段 | 外链 |
 

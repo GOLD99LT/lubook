@@ -1,6 +1,6 @@
 # 硬件学习生态 · 架构设计与 Monorepo 重构方案（ARCHITECTURE v3）
 
-> 状态：**v3 品牌重命名与多 app 门户拓扑已落地（2026-10-21，ADR-0006 Accepted）**
+> 状态：**四 app 基线已落地，当前以 ADR-0015 和 CURRENT-STATE.md 为准（2026-11-23）**
 > 版本：v3（在 v2 Monorepo 基础上完成「路书 Lubook」品牌重命名 + 门户占根/分册居子路径拓扑；v2 由内部方案与外部 Codex R1 评审融合，用户已"全部同意"）
 > 决策：1A 2A 3A 4A 5A 6A；并采纳 Codex R1 的路由快照/内容 manifest/统一 verify/学习数据仓储/包边界/发布可追溯；**不采纳** Python→Node 全量重写与 140 章强回填（详见第 14 节"本版明确不做"）。
 > v3 命名与拓扑以 [`docs/NAMING.md`](docs/NAMING.md) 与 [`ADR-0006`](docs/adr/ADR-0006.md) 为准：scope `@lubook/*`、根包 `lubook-monorepo`、门户 `apps/portal` 占根、硬件分册 `apps/hardware`、学习键 `lubook.v1.<slug>.learning`。
@@ -25,15 +25,15 @@
 
 ---
 
-## 1. 现状盘点（已核对磁盘，2026-10-14）
+## 1. 现状盘点（已核对磁盘，2026-11-23）
 
-- 内容：140 章正文（basics14/components13/opamp33/digital12/mcu13/power12/pcb13/practice12/quizbank9/appendix9）+ 首页 + SUMMARY；411 张 SVG；93 个 ECharts 块；996 处五类容器；542 个折叠题；153 组块公式、约 3400 处行内公式；418 处图片引用。
-- 在线：`vitepress build docs`，base 默认 `/hardware-handbook/`，`VP_BASE=/` 覆盖（Cloudflare）。
-- 离线：`tools/build_single_html.py`（Python 纯标准库，内联 `tools/vendor`，零依赖）。
-- 质检：`validate.py / scan_math.py / scan_grounds.py / scan_svg_order.py`（+ `fix_*`）。
-- 主题：`docs/.vitepress/theme/`（index.ts、style.css、EChart、brand、learning 5 个组件）；config.mts 约 440 行，通用规则与手册内容（PART_NAMES/nav/title/base）混杂。
-- 学习数据：`store.ts` 硬编码 `STORAGE_KEY='hh.v1.learning'`；catalog 相对路径 import 站点 sidebar。
-- CI：`.github/workflows/deploy-docs.yml`（push main 自动）、`deploy-cloudflare.yml`（手动）。
+- 内容：hardware 140 章、embedded 42 章、embedded-linux 35 章，分别由各自 `SUMMARY.md` 和 Markdown 目录作为事实源。
+- 在线：四个 app 均使用 VitePress 构建，base 由 `VP_BASE` 派生，门户占根，分册位于各自 slug 子路径。
+- 离线：`packages/tooling/src/build_single_html.py` 使用 Python 标准库并消费 manifest，四个内容 app 均可生成单文件。
+- 质检：`packages/tooling/src/` 提供 manifest、路由、链接、数学、SVG 和离线对账检查。
+- 主题：`packages/theme/` 提供共享布局、品牌、图表、图片查看器和学习面板，app 通过 catalog 与配置注入内容。
+- 学习数据：`@lubook/learning` 使用 `lubook.v1.<appId>.learning`，支持显式旧键迁移、导入导出、merge/replace 和 tombstone。
+- CI：`.github/workflows/quality.yml` 提供质量门禁，Pages 与 Cloudflare workflow 负责发布。
 - 包：VitePress 1.6.x、KaTeX 0.16.11、ECharts 5.5.1、markdown-it-container、@vscode/markdown-it-katex。
 
 ---
@@ -82,8 +82,8 @@ lubook-monorepo/                    # 根包（原 hardware-handbook-monorepo）
 └─ dist/                           # 离线单文件 <app>.html（不入库）
 ```
 
-> 本地下划线：门户 `apps/portal` 占根 base；硬件分册 `apps/hardware`。
-> 未来：`apps/embedded`（P4 试点 5 章，嵌入式软件开发手册）、`apps/embedded-linux`（P4 试点 4 章，另立第三 app，见 EMBEDDED_PLAN）；更远候选 fpca/power-electronics/pcb-emc/test-measurement/signal-integrity/algorithms-control。
+> 本地下划线：门户 `apps/portal` 占根 base；三个内容分册分别位于 `apps/hardware`、`apps/embedded` 和 `apps/embedded-linux`。
+> 当前：`embedded` 已有 42 章，`embedded-linux` 已有 35 章，均已接入门户、构建、质检和离线验证。下一阶段优先补充可复现工程样例和浏览器验收。更远候选 fpca/power-electronics/pcb-emc/test-measurement/signal-integrity/algorithms-control。
 
 ---
 
@@ -211,12 +211,12 @@ interface ContentDoc {
 `templates/site-template/`：最小可构建 app（index、SUMMARY、示例章、薄 config、content.config、package.json），空内容也能过 `verify:all`。
 
 **门户 `apps/portal`（v3，占根）**：极简首页，品牌「路书」+ 副标题「路先生知识手册」+ 分册卡片网格。卡片在门户 `content.config.ts` 的 `PORTAL_CARDS` 集中声明：
-- `internal`：链接到 `<VP_BASE><slug>/`（如 hardware）；`available:false` 渲染非链接占位 +「即将上线」徽章（embedded/embedded-linux）。
+- `internal`：链接到 `<VP_BASE><slug>/`（如 hardware）；`available:false` 才渲染非链接占位。当前三个内容分册均为 `available:true`。
 - `external`：新标签页外链（本期不实际接外部站）。
 - 图标统一内联 SVG 线性图标（`BookIcon`），无 emoji。
 
-**新专项（P4）**：`cp -r templates/site-template apps/<slug>` → 设 `appId`、title、part registry → 写 md+SUMMARY；先做 3–5 章验证 schema、搜索、学习数据隔离（`lubook.v1.<slug>.learning`）、离线包，再在门户卡片置为可用。
-- `apps/embedded`（嵌入式软件开发手册，MCU/RTOS，试点 5 章）与 `apps/embedded-linux`（嵌入式 Linux，独立技术栈，试点 4 章）——大纲与边界见 `EMBEDDED_PLAN.md`。
+**新专项（P4）**：`cp -r templates/site-template apps/<slug>` → 设 `appId`、title、part registry → 写 md+SUMMARY；先做 3–5 章验证 schema、搜索、学习数据隔离（`lubook.v1.<slug>.learning`）、离线包，再在门户卡片置为可用。现有两册已经完成内容扩展，后续验收标准增加完整工程样例和独立环境复现。
+- `apps/embedded`（嵌入式软件开发手册，MCU/RTOS，42 章）与 `apps/embedded-linux`（嵌入式 Linux，35 章）——大纲与边界见 `EMBEDDED_PLAN.md`。
 
 ---
 
@@ -269,7 +269,13 @@ interface ContentDoc {
 ### P3 · 活文档与模板
 - PLAYBOOK 初版（含建站全过程与故障）、ADR-0001~0005、CHANGELOG、CONTRIBUTING、更新 AGENTS/README；完善 site-template（空 app 过 verify）。
 
-### P4 · 嵌入式软件开发手册（apps/embedded，3–5 章验证）；P5 · 平台能力（按 Backlog/想法 3 逐项立项 ADR）。
+### P4 · 嵌入式纵向学习分册
+
+`apps/embedded` 已完成 42 章，`apps/embedded-linux` 已完成 35 章，并通过四 app 的统一构建、质量和离线验证。下一步是 STM32F4 与 QEMU AArch64 的完整工程样例、浏览器自动化验收和发布证据。
+
+### P5 · 平台能力
+
+按观察到的学习问题逐项立项。当前不引入后端、云同步、IndexedDB、PWA、全站仿真或通用题库平台。
 
 ---
 
@@ -278,11 +284,11 @@ interface ContentDoc {
 - 回滚点：main(`ff8da96`) 打 tag `pre-brand`；切 `refactor/brand-lubook`。
 - **A 本地改名**：根包/scope `@hw→@lubook`、工厂 `defineBookConfig/createBookTheme`、bin `book-manifest`；`apps/handbook→apps/hardware`（558 rename 全 R100）。
 - **B 多 app 地基**：`VP_BASE` 派生、`build_pages_bundle.py`、run_quality/离线/快照按 app 参数化、根脚本与 CI。
-- **C 门户**：`apps/portal` 与分册卡片（hardware 可用，embedded/embedded-linux 占位）。
+- **C 门户**：`apps/portal` 与分册卡片，hardware、embedded、embedded-linux 均可用。
 - **D 学习数据**：迁移到 `lubook.v1.<slug>.learning`，per-app `legacyKeys` 多源合并 + 43 单测。
 - **E 验证**：`verify:all` 全绿、门户/硬件/代表章桌面+移动截图、浏览器注入旧键实测、离线对账、grep 无残留。
 - **F 文档**：NAMING/ARCHITECTURE/PLAYBOOK/README/CHANGELOG/AGENTS/CONTRIBUTING 更新；ADR-0006 转 Accepted。
-- 停在 `refactor/brand-lubook` 待用户核实，未 push；GitHub 侧（仓库改名/Pages/Cloudflare）核实后另行操作。
+- 历史记录：当时停在 `refactor/brand-lubook` 待用户核实，未 push。当前代码基线和验证证据见 ADR-0015 与 `CURRENT-STATE.md`。
 
 ---
 
@@ -300,7 +306,7 @@ interface ContentDoc {
 2. **不**为重构而回填已有章节；但新章必须写全 `id/status/sources`（ADR-0008）。`review` 与新稳定 id 列 Backlog（B2–B5）。
 3. **不**引入 IndexedDB，保持 localStorage + 仓储接口（B6）。
 4. **不**建正式技术/编辑审核状态机、不建 CODEOWNERS（B5）。
-5. **不**做 embedded/embedded-linux 实际内容、不做仿真/题库/计算器/Giscus/PWA/云同步/后端/英文版/门户增强（P4/P5）；门户仅极简卡片。
+5. **不**继续扩展全站仿真、通用题库平台、计算器、Giscus、PWA、云同步、后端或英文版。`embedded` 与 `embedded-linux` 已是当前维护范围，新增平台能力仍需问题证据、验收标准和 ADR。
 6. **不**强制 Playwright/axe/CSP（B9/B10），仅预留 verify 挂点。
 7. **不**部署、不合并、不 push main；全部完成并自审后请用户核实，核实通过再操作。
 8. pnpm 若无法在本机启用，**停下反馈**，不擅自改用其他方案或降级。

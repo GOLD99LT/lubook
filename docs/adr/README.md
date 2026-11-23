@@ -11,7 +11,7 @@
 | [ADR-0003](ADR-0003.md) | 学习数据仓储化与 appId 隔离 | Accepted |
 | [ADR-0004](ADR-0004.md) | 双形态共用 manifest 对账（Python 离线零依赖保留） | Accepted |
 | [ADR-0005](ADR-0005.md) | 发布制品与 release.json | Proposed（目标，未实施） |
-| [ADR-0006](ADR-0006.md) | 品牌重命名为「路书 Lubook」与多 app 门户拓扑 | Accepted（本地实施完成，待用户核实） |
+| [ADR-0006](ADR-0006.md) | 品牌重命名为「路书 Lubook」与多 app 门户拓扑 | Accepted（历史决策，当前基线见 ADR-0015） |
 | [ADR-0007](ADR-0007.md) | 学习数据与离线双形态统一协议（迁移隔离/持久化反馈/章节 id） | Accepted（阶段 A 实施完成，未 push） |
 | [ADR-0008](ADR-0008.md) | 内容 frontmatter schema 以现状为准（id/status/sources 必填） | Accepted |
 | [ADR-0009](ADR-0009.md) | 内容指纹覆盖 SVG 字节 + 快照基线不被静默覆盖 | Accepted |
@@ -19,7 +19,8 @@
 | [ADR-0011](ADR-0011.md) | 构建内存预算：内容 4.6MB 后必须显式抬高 Node 堆（4GB → 6GB） | Accepted |
 | [ADR-0012](ADR-0012.md) | 数学渲染改为运行期：构建内存 −61%、HTML −71%，容量 ×4.3 | Accepted |
 | [ADR-0013](ADR-0013.md) | 双站部署拓扑与 CI 并发分组（门禁不再互相取消） | Accepted |
-| [ADR-0014](ADR-0014.md) | P4 立项：嵌入式软件手册（MCU）与嵌入式 Linux 手册 | Accepted |
+| [ADR-0014](ADR-0014.md) | P4 立项：嵌入式软件手册（MCU）与嵌入式 Linux 手册 | Accepted（内容已接入，当前基线见 ADR-0015） |
+| [ADR-0015](ADR-0015-current-baseline.md) | 当前多分册基线与状态入口 | Accepted |
 
 ## 规则
 

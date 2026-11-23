@@ -1,14 +1,14 @@
 # P4 上线预案（embedded / embedded-linux）
 
-> 状态：**待用户确认**。本文只描述"确认后要做什么"，不含已执行动作。
+> 状态：**已完成基线发布，后续转入工程样例与验收补强**。历史上线动作保留作记录，当前状态以 [`CURRENT-STATE.md`](../CURRENT-STATE.md) 和 ADR-0015 为准。
 > 依据：`docs/DEVELOPMENT-STANDARD.md` §6/§8、ADR-0014（P4 立项）、ADR-0013（双站拓扑）。
 
 ## 1. 交付物清单
 
 | 分册 | 目录 | 路由前缀 | 篇数 | 内容 |
 |---|---|---|---|---|
-| 嵌入式软件手册（MCU） | `apps/embedded` | `/lubook/embedded/`（镜像 `/embedded/`） | 6 | 见 `docs/SUMMARY.md` |
-| 嵌入式 Linux 手册 | `apps/embedded-linux` | `/lubook/embedded-linux/`（镜像 `/embedded-linux/`） | 6 | 见 `docs/SUMMARY.md` |
+| 嵌入式软件手册（MCU） | `apps/embedded` | `/lubook/embedded/`（镜像 `/embedded/`） | 42 章 | 见 `apps/embedded/docs/SUMMARY.md` |
+| 嵌入式 Linux 手册 | `apps/embedded-linux` | `/lubook/embedded-linux/`（镜像 `/embedded-linux/`） | 35 章 | 见 `apps/embedded-linux/docs/SUMMARY.md` |
 
 两个分册共用既有工程形态（shared-config / theme / content-core / learning），
 **没有新增运行时依赖、没有新增第三方服务**。
@@ -24,7 +24,7 @@
 | 5 | 渲染抽验 | 本地起服务 + headless 浏览器 | KaTeX 错误 0、图表渲染、无空白页 |
 | 6 | 门户链接 | 本地构建 portal | 卡片链接指向正确 slug |
 
-## 3. 上线动作（按顺序，每步可回滚）
+## 3. 历史上线动作（按顺序，每步可回滚）
 
 1. **门户卡片开关**：`apps/portal/content.config.ts` 里把两个分册的 `available` 由 `false` 改 `true`。
 2. **提交并推送 main**（一次推送触发两条流水线）：
