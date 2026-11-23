@@ -120,7 +120,7 @@ def build_release_metadata(
         "platform": platform.platform(),
         "python": platform.python_version(),
         "node": _tool_version(["node", "--version"], "unavailable"),
-        "pnpm": _tool_version(["pnpm", "--version"], "unavailable"),
+        "pnpm": _tool_version((["pnpm.cmd", "--version"] if os.name == "nt" else ["pnpm", "--version"]), "unavailable"),
         "apps": app_info,
     }
     metadata["artifactSha256"] = _sha256_tree(bundle, excluded=[RELEASE_FILENAME])

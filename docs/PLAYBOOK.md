@@ -54,15 +54,18 @@ run_quality.py            # 多 app 质量门禁（仓库根，--app/--src）
 
 ```bash
 pnpm install                          # 首次或拉取后
+pnpm check:environment                 # 检查 Node/pnpm/Python 环境契约
 pnpm dev:portal                       # 开发门户（也可用 pnpm dev:hardware）
 pnpm dev:hardware                     # 开发硬件分册（predev 自动 gen sidebar/catalog）
 pnpm build:hardware                   # 构建硬件分册
 pnpm preview:hardware                 # 预览构建产物
 ```
 
-`predev/prebuild` 会自动执行 `gen:<app>`：
+`predev` 会生成本地开发所需的 sidebar/catalog；`prebuild` 只校验 SUMMARY、生成 sidebar/catalog，不改写被 Git 跟踪的 SUMMARY：
 
-- `gen:sidebar`：`python packages/tooling/src/build_vp_sidebar.py --app <app>` → `docs/.vitepress/sidebar.generated.mjs`，并把品牌资产从 `packages/theme/public` 同步到 `docs/public`。
+- `check:summary`：`python packages/tooling/src/sync_summary.py --app <app> --check`，只校验 SUMMARY 与磁盘章节同步，不写文件。
+- `gen:summary`：显式维护命令，按目录和 frontmatter order 重建 SUMMARY。
+- `gen:sidebar`：`python packages/tooling/src/build_vp_sidebar.py --src docs` → `docs/.vitepress/sidebar.generated.mjs`，并把品牌资产从 `packages/theme/public` 同步到 `docs/public`。
 - `gen:catalog`：`book-manifest --appId <app> --out .generated/<app>-content-manifest.json --catalogOut docs/.vitepress/catalog.generated.mjs`。
 
 > 这两个 `.generated.mjs` 与 `docs/public/` 都是生成物（已 gitignore），**不要手改、不要提交**。

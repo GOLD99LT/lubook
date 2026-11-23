@@ -89,7 +89,7 @@ def find_pnpm():
 def run_build(pnpm, record, env):
     app = record['slug']
     print('--- 构建 app=%s（VP_BASE=%s）---' % (app, env['VP_BASE']))
-    p = subprocess.run(pnpm + ['--filter', record['packageName'], 'docs:build'], cwd=REPO_ROOT, env=env)
+    p = subprocess.run(pnpm + ['run', app_build_script(record)], cwd=REPO_ROOT, env=env)
     return p.returncode
 
 

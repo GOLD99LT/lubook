@@ -9,11 +9,13 @@
     "gen:catalog": "node ../../packages/content-core/src/cli.ts --appId embedded --src docs --out ../../.generated/embedded-content-manifest.ts.json --catalogOut docs/.vitepress/catalog.generated.mjs",
     "gen": "pnpm run gen:summary && pnpm run gen:sidebar && pnpm run gen:catalog",
     "predocs:dev": "pnpm run gen",
-    "predocs:build": "pnpm run gen",
+    "predocs:build": "pnpm run gen:build",
     "docs:dev": "vitepress dev docs",
     "docs:build": "node ../../packages/tooling/bin/vitepress-with-heap.mjs build docs",
     "docs:preview": "vitepress preview docs",
-    "gen:summary": "python ../../packages/tooling/src/sync_summary.py --app embedded"
+    "gen:summary": "python ../../packages/tooling/src/sync_summary.py --app embedded",
+    "gen:build": "pnpm run check:summary && pnpm run gen:sidebar && pnpm run gen:catalog",
+    "check:summary": "python ../../packages/tooling/src/sync_summary.py --app embedded --check"
   },
   "dependencies": {
     "@lubook/content-core": "workspace:*",

@@ -47,6 +47,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--app", required=True)
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--check", action="store_true", help="只校验 SUMMARY，不写入文件")
     args = ap.parse_args()
 
     docs = os.path.join(ROOT, "apps", args.app, "docs")
@@ -108,11 +109,20 @@ def main() -> int:
         print("未映射目录（未处理）: %s" % ", ".join(unknown))
     print("合计 %d 章" % total)
 
+    rendered = "\n".join(lines).strip() + "\n"
+    current = io.open(summary_path, encoding="utf-8").read()
+    if args.check:
+        if current != rendered:
+            print("SUMMARY 与磁盘章节不同步，请运行 sync_summary.py --app %s" % args.app)
+            return 2
+        print("SUMMARY 校验通过（未写文件）")
+        return 0
+
     if args.dry_run:
         print("（dry-run，未写文件）")
         return 0
 
-    io.open(summary_path, "w", encoding="utf-8", newline="\n").write("\n".join(lines).strip() + "\n")
+    io.open(summary_path, "w", encoding="utf-8", newline="\n").write(rendered)
     print("已写入 %s" % summary_path)
     return 0
 
