@@ -22,6 +22,7 @@
 | [ADR-0014](ADR-0014.md) | P4 立项：嵌入式软件手册（MCU）与嵌入式 Linux 手册 | Accepted（内容已接入，当前基线见 ADR-0015） |
 | [ADR-0015](ADR-0015-current-baseline.md) | 当前多分册基线与状态入口 | Accepted |
 | [ADR-0016](ADR-0016-app-registry.md) | 统一 app registry | Accepted |
+| [ADR-0017](ADR-0017-browser-smoke-acceptance.md) | 浏览器冒烟验收作为发布前质量门禁 | Accepted |
 
 ## 规则
 
