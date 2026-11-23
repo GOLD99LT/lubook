@@ -204,7 +204,7 @@ interface ContentDoc {
 - **bundle 组装**：`build_pages_bundle.py` 按 `VP_BASE` 构建门户与各分册，门户 dist 放输出根、分册 dist 放 `<slug>/`，产出一个可整体上传的站点目录（`.bundle`）。
 - GitHub Pages（`deploy-docs.yml`）：`pnpm install --frozen-lockfile` → `pnpm bundle:pages`（`VP_BASE='/lubook/'`）→ 统一 `upload-pages-artifact` 该 bundle；部署后 smoke job 对门户 `/lubook/`、硬件 `/lubook/hardware/`、代表章做 HTTP 200。
 - Cloudflare（`deploy-cloudflare.yml`）：`pnpm bundle:cloudflare`（`VP_BASE='/'`）→ `wrangler pages deploy .bundle --project-name=lubook`。
-- 中期目标（Backlog B8）：**构建一次、多处发布**——同一 artifact 配 `release.json`（commit SHA、manifest revision、构建时间、Node/pnpm 版本、锁哈希、资源清单）发 Pages 与 Cloudflare（需 Cloudflare API token，届时请用户授权）；部署后跑 HTTP/资源/搜索/旧 URL smoke。
+- 发布追溯已由 `packages/tooling/src/release.py` 和双站 workflow 落地。每个 bundle 生成 `release.json`，记录 commit、环境、manifest revision、路由快照和离线摘要，并在发布前执行 `release:verify` 与 browser smoke。Pages 与 Cloudflare 因 base 不同分别构建各自可验证的 bundle。
 
 ---
 
@@ -217,7 +217,7 @@ interface ContentDoc {
 - `external`：新标签页外链（本期不实际接外部站）。
 - 图标统一内联 SVG 线性图标（`BookIcon`），无 emoji。
 
-**新专项（P4）**：`cp -r templates/site-template apps/<slug>` → 设 `appId`、title、part registry → 写 md+SUMMARY；先做 3–5 章验证 schema、搜索、学习数据隔离（`lubook.v1.<slug>.learning`）、离线包，再在门户卡片置为可用。现有两册已经完成内容扩展，后续验收标准增加完整工程样例和独立环境复现。
+**新专项（P4）**：`cp -r templates/site-template apps/<slug>` → 设 `appId`、title、part registry → 写 md+SUMMARY；先做 3–5 章验证 schema、搜索、学习数据隔离（`lubook.v1.<slug>.learning`）、离线包，再在门户卡片置为可用。现有两册已经完成内容扩展，当前验收标准包含完整工程样例、路线任务、在线/离线状态往返和独立环境证据边界。
 - `apps/embedded`（嵌入式软件开发手册，MCU/RTOS，42 章）与 `apps/embedded-linux`（嵌入式 Linux，35 章）——大纲与边界见 `EMBEDDED_PLAN.md`。
 
 ---
@@ -226,7 +226,7 @@ interface ContentDoc {
 
 - `docs/PLAYBOOK.md`（现状操作手册，随代码改）、`docs/adr/`（只追加，MADR）、根 `CHANGELOG.md`（Keep a Changelog）。
 - CONTRIBUTING/AGENTS 写死：**改架构/构建/共享组件/部署必须同步文档或补 ADR**；不可逆依赖/数据格式/URL/部署拓扑/第三方服务必须 ADR。
-- 初始 ADR：0001 采用 pnpm Monorepo；0002 内容 manifest 与"路径即 id"；0003 学习数据仓储与 appId 隔离；0004 双形态共用 manifest 对账；0005 发布制品与 release.json（目标）。
+- 关键 ADR：0001 pnpm Monorepo、0002 内容 manifest 与路径即 id、0003 学习数据仓储与 appId 隔离、0004 双形态共用 manifest 对账、0005 发布制品与 release.json、0018 学习路线与实践证据、0020 STM32F4 样例、0021 在线离线路线体验。
 - 豆包 Skill 待 PLAYBOOK 在两个专项验证稳定后派生。
 
 ---
@@ -273,7 +273,7 @@ interface ContentDoc {
 
 ### P4 · 嵌入式纵向学习分册
 
-`apps/embedded` 已完成 42 章，`apps/embedded-linux` 已完成 35 章，并通过四 app 的统一构建、质量和离线验证。下一步是 STM32F4 与 QEMU AArch64 的完整工程样例、浏览器自动化验收和发布证据。
+`apps/embedded` 已完成 42 章，`apps/embedded-linux` 已完成 35 章，并通过四 app 的统一构建、质量、离线、浏览器和发布追溯验证。STM32F4 已作为第一条纵向学习路线接入首页、章节任务和离线单文件。QEMU AArch64 仍需单独立项。
 
 ### P5 · 平台能力
 
@@ -334,3 +334,8 @@ interface ContentDoc {
 4. 门户 `/lubook/`、硬件 `/lubook/hardware/`、代表章均 200；桌面/移动截图 0 console error（仅 favicon 外链 warning）、无横向溢出、无 emoji、图标全 SVG。
 5. 浏览器注入 `hh.v1.learning` + `hb.v1.handbook.learning`，刷新后写入 `lubook.v1.hardware.learning`，进度/收藏/笔记完整、textarea 16px、收藏星 SVG。
 6. 代码/配置/CI 无 `@hw`/`defineHwConfig`/`createHwTheme`/`hw-manifest`/`hardware-handbook` 残留；`hb.v1` 仅作为 legacyKeys 声明与历史文档存在。
+
+
+### P6 · 第一版三阶段重构出口
+
+第一版重构以 STM32F4 为垂直切片完成。路线契约、任务证据、学习仓储、在线主题、离线构建、浏览器 smoke 和 release artifact 使用同一组稳定 id 与 manifest 事实。未来新增平台必须沿同样的契约和阶段门推进。

@@ -15,6 +15,7 @@ import EChart from './components/EChart.vue'
 import LearningPanel from './components/learning/HomePanel.vue'
 import { createLearningFacade, setLearningContext } from './components/learning/store'
 import type { CatalogProvider } from './components/learning/catalog'
+import type { LearningRoute } from './components/learning/routes'
 
 import 'katex/dist/katex.min.css'
 import './style.css'
@@ -24,6 +25,7 @@ export const PACKAGE_NAME = '@lubook/theme' as const
 export const VERSION = '0.1.0' as const
 
 export type { CatalogEntry, CatalogProvider } from './components/learning/catalog'
+export type { LearningRoute, RouteNode, RouteTask, RouteEvidence } from './components/learning/routes'
 export type { LearningRepository } from '@lubook/learning'
 export { default as PortalHome } from './components/brand/PortalHome.vue'
 export { default as BrandMark } from './components/brand/BrandMark.vue'
@@ -40,6 +42,8 @@ export interface BookThemeOptions {
   catalog: CatalogProvider
   /** @lubook/learning 提供的学习数据仓储实例 */
   repository: LearningRepository
+  /** 可选：由 app 注入经过 content-core 校验的学习路线 */
+  routes?: LearningRoute[]
   /** 可选：覆盖默认品牌 Logo 组件（注册为全局 <Logo>） */
   logo?: unknown
 }
@@ -170,7 +174,7 @@ function setupMathRuntime(): void {
  * ```
  */
 export function createBookTheme(opts: BookThemeOptions): Theme {
-  const facade = createLearningFacade(opts.repository, opts.catalog)
+  const facade = createLearningFacade(opts.repository, opts.catalog, opts.routes ?? [])
   setLearningContext(facade)
   // 注：LearningRepository 在 createLearningRepository() 内已自举 boot()（加载/迁移），
   // 这里无需再次触发；SSR 下仓储自动降级为内存实现，安全。

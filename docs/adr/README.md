@@ -10,7 +10,7 @@
 | [ADR-0002](ADR-0002.md) | 内容 manifest 与「路径即 id」 | Accepted |
 | [ADR-0003](ADR-0003.md) | 学习数据仓储化与 appId 隔离 | Accepted |
 | [ADR-0004](ADR-0004.md) | 双形态共用 manifest 对账（Python 离线零依赖保留） | Accepted |
-| [ADR-0005](ADR-0005.md) | 发布制品与 release.json | Proposed（目标，未实施） |
+| [ADR-0005](ADR-0005.md) | 发布制品与 release.json | Accepted（实现补充见本轮发布验证） |
 | [ADR-0006](ADR-0006.md) | 品牌重命名为「路书 Lubook」与多 app 门户拓扑 | Accepted（历史决策，当前基线见 ADR-0015） |
 | [ADR-0007](ADR-0007.md) | 学习数据与离线双形态统一协议（迁移隔离/持久化反馈/章节 id） | Accepted（阶段 A 实施完成，未 push） |
 | [ADR-0008](ADR-0008.md) | 内容 frontmatter schema 以现状为准（id/status/sources 必填） | Accepted |
@@ -25,6 +25,7 @@
 | [ADR-0017](ADR-0017-browser-smoke-acceptance.md) | 浏览器冒烟验收作为发布前质量门禁 | Accepted |
 | [ADR-0018](ADR-0018-learning-routes-and-evidence.md) | 学习路线与实践证据契约 | Accepted |
 | [ADR-0020](ADR-0020-stm32f4-reproducible-example.md) | STM32F4 可复现工程样例 | Accepted |
+| [ADR-0021](ADR-0021-learning-route-experience.md) | 学习路线与任务体验的在线离线一致性 | Accepted |
 
 ## 规则
 

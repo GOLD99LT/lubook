@@ -15,7 +15,7 @@
 |---|---|---|
 | 门户 `portal` | 路书品牌首页 + 分册导航 | 已上线 |
 | 硬件工程师手册 `hardware` | 140 章 + 411 张原理图 | 已上线 |
-| 嵌入式软件手册 `embedded` | Cortex-M 裸机 / HAL / RTOS | 已接入，42 章 |
+| 嵌入式软件手册 `embedded` | Cortex-M 裸机 / HAL / RTOS | 已接入，42 章，含 STM32F4 学习路线 |
 | 嵌入式 Linux 手册 `embedded-linux` | Cortex-A / 启动链 / 设备树 / Yocto / OTA | 已接入，35 章 |
 
 硬件分册 140 章分布：电路基础 14 / 元器件 13 / 模拟电路与运放 33 / 数字电路 12 / 单片机 13 / 电源 12 / PCB 13 / 工程实践 12 / 题库 9 / 附录 9。
@@ -41,12 +41,16 @@ pnpm preview:hardware  # 预览构建产物
 pnpm bundle:pages      # 组装门户 + 各分册为一个可整体部署目录（VP_BASE=/lubook/）
 pnpm verify:all        # 遍历 apps：构建 + 质检 + 离线 + learning 单测
 pnpm offline:hardware  # 硬件分册离线单文件 dist/hardware.html（自包含 140 章，按 manifest 对账）
+pnpm test:browser --dir .bundle --base /lubook/  # 对构建后的 bundle 做 Playwright 冒烟
+pnpm release:verify  # 校验 .bundle/release.json 的追溯字段与制品哈希
 ```
 
 ## 质量门禁
 
 - `pnpm verify:all`：遍历 `apps/*`，门户构建、内容 app 构建 + run_quality（路由/内容快照 + validate/scan_math/scan_grounds/scan_svg_order）+ 离线对账，最后 learning 单测。
 - `pnpm quality:hardware`：仅硬件分册质检。
+- `pnpm test:browser`：验证门户、分册、代表章、资源失败、移动端和学习路线任务刷新恢复。
+- [`docs/RELEASE-CHECKLIST.md`](docs/RELEASE-CHECKLIST.md)：发布前的统一检查表。
 - 已发布 URL 受 `tests/<app>.routes.snapshot.json` 保护，任何路径变更须先写 ADR。
 
 ## 新增一个分册

@@ -13,11 +13,23 @@ import type {
   RepositoryStats,
   ImportResult,
   PersistResult,
-  SaveState
+  SaveState,
+  ReadingStatus,
+  TaskRecord
 } from '@lubook/learning'
 import type { CatalogProvider } from './catalog'
+import type { LearningRoute } from './routes'
 
-export type { ChapterStatus, RepositoryStats, ImportResult, PersistResult, SaveState } from '@lubook/learning'
+export type {
+  ChapterStatus,
+  RepositoryStats,
+  ImportResult,
+  PersistResult,
+  SaveState,
+  ReadingStatus,
+  TaskRecord
+} from '@lubook/learning'
+export type { LearningRoute } from './routes'
 
 export interface FavItem {
   /** 章节 id（= page.relativePath） */
@@ -29,9 +41,14 @@ export interface FavItem {
 export interface LearningFacade {
   catalog: CatalogProvider
   repository: LearningRepository
+  routes: LearningRoute[]
   getStatus(id: string): ChapterStatus | undefined
   /** 传 null 表示取消标记（回到未学）；返回持久化结果供 UI 区分成功/失败 */
   setStatus(id: string, status: ChapterStatus | null): PersistResult
+  getReadingStatus(id: string): ReadingStatus | undefined
+  setReadingStatus(id: string, status: ReadingStatus | null): PersistResult
+  getTask(id: string, taskId: string): TaskRecord | undefined
+  setTask(id: string, taskId: string, task: TaskRecord | null): PersistResult
   isFavorite(id: string): boolean
   toggleFavorite(id: string): PersistResult
   getNote(id: string): string
@@ -73,7 +90,8 @@ export function useLearning(): LearningFacade {
 
 export function createLearningFacade(
   repository: LearningRepository,
-  catalog: CatalogProvider
+  catalog: CatalogProvider,
+  routes: LearningRoute[] = []
 ): LearningFacade {
   function getStatus(id: string): ChapterStatus | undefined {
     return repository.getChapter(id).status
@@ -81,6 +99,22 @@ export function createLearningFacade(
 
   function setStatus(id: string, status: ChapterStatus | null): PersistResult {
     return repository.setStatus(id, status)
+  }
+
+  function getReadingStatus(id: string): ReadingStatus | undefined {
+    return repository.getChapter(id).readingStatus
+  }
+
+  function setReadingStatus(id: string, status: ReadingStatus | null): PersistResult {
+    return repository.setReadingStatus(id, status)
+  }
+
+  function getTask(id: string, taskId: string): TaskRecord | undefined {
+    return repository.getTask(id, taskId)
+  }
+
+  function setTask(id: string, taskId: string, task: TaskRecord | null): PersistResult {
+    return repository.setTask(id, taskId, task)
   }
 
   function isFavorite(id: string): boolean {
@@ -133,8 +167,13 @@ export function createLearningFacade(
   return {
     catalog,
     repository,
+    routes,
     getStatus,
     setStatus,
+    getReadingStatus,
+    setReadingStatus,
+    getTask,
+    setTask,
     isFavorite,
     toggleFavorite,
     getNote,

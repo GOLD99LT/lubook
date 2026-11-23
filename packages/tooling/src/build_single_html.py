@@ -25,6 +25,7 @@ DIST = DEFAULT_OUT_DIST
 VENDOR = DEFAULT_VENDOR
 
 WARNINGS = []
+LEARNING_ROUTE = None
 
 # ---- F07：章节相对路径 <-> 单文件锚点 / frontmatter slug 映射（构建期填充，见 main()）----
 REL_TO_ANCHOR = {}      # 裸 relativePath -> 单文件内安全锚点 id
@@ -666,6 +667,25 @@ details[open] .qarrow{transform:rotate(180deg)}
 .img-missing{color:#cc5a47;font-size:13px}
 .offline-missing{color:#98a2ac;cursor:not-allowed;text-decoration:line-through;word-break:break-all}
 .offline-missing-note{text-decoration:none;font-size:11px;color:#b08968;margin-left:4px}
+.offline-route{margin:18px 28px 0;padding:18px 20px;border:1px solid #e3e0d7;border-radius:12px;background:#fffdf8;box-shadow:0 2px 12px rgba(20,28,36,.04)}
+.offline-route[hidden]{display:none}
+.offline-route h2{font-size:20px;line-height:1.35;color:#222a32;margin-bottom:6px}
+.offline-route p{font-size:13px;color:#5c6772;margin:4px 0}
+.offline-route-meta{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 14px}
+.offline-route-meta span{font-size:12px;color:#5c6772;background:#f4f3ee;border-radius:999px;padding:3px 9px}
+.offline-route-node{border-top:1px solid #e8e4da;padding:13px 0 4px}
+.offline-route-node:first-child{border-top:0}
+.offline-route-node-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px}
+.offline-route-node-head strong{font-size:15px;color:#222a32}
+.offline-route-node-head small{color:#8b6b4d}
+.offline-route-node-outcomes{margin:5px 0 8px;padding-left:18px;color:#5c6772;font-size:13px}
+.offline-route-task{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:7px 0;padding:9px 10px;border:1px solid #e3e0d7;border-radius:8px;background:#fdfcf8}
+.offline-route-task-title{flex:1 1 220px;font-size:13px;color:#222a32}
+.offline-route-task button{border:1px solid #b5642e;border-radius:999px;background:#fff;color:#9a5224;font-size:12px;padding:4px 10px}
+.offline-route-task button.is-verified{background:#3a9e5e;border-color:#3a9e5e;color:#fff}
+.offline-route-task button.is-attempted{background:#fff0df}
+.offline-route-task .evidence{font-size:11px;color:#6b7a8a}
+@media(max-width:900px){.offline-route{margin:14px 18px 0;padding:15px}.offline-route-task-title{flex-basis:100%}}
 .tlearning{color:#b5642e}
 body.depth-basic .card.diff-3{display:none !important}
 body.depth-basic .tree-item.for-diff-3{display:none}
@@ -718,6 +738,7 @@ __VENDOR__
       <button class="icon-btn" id="starBtn" title="收藏"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12,2 15,9 22,9.5 16.8,14.2 18.5,21.5 12,17.6 5.5,21.5 7.2,14.2 2,9.5 9,9"/></svg></button>
       <button class="icon-btn" id="learnedBtn" title="标记已学"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="4,12.5 9.5,18 20,6.5"/></svg></button>
     </header>
+    <section class="offline-route" id="routePanel" hidden>__ROUTE_PANEL__</section>
     <div class="reader" id="reader">__CARDS__</div>
     <div class="search-panel" id="searchPanel"></div>
   </div>
@@ -726,6 +747,7 @@ __VENDOR__
 <script>window.BRAND=__BRAND__;</script>
 <script>window.SLUG_TO_REL=__SLUGMAP__;</script>
 <script>window.SEARCH_DATA=__SEARCH__;</script>
+<script>window.LEARNING_ROUTE=__ROUTE__;</script>
 <script>__RUNTIME__</script>
 </body>
 </html>
@@ -809,6 +831,7 @@ def plain_text(body):
 
 RUNTIME_JS = r"""
 const CARDS = window.SEARCH_DATA || [];
+const LEARNING_ROUTE = window.LEARNING_ROUTE || null;
 const BRAND = window.BRAND || {app:'hardware', storePrefix:'hh', contentRevision:'unknown'};
 const SLUG_TO_REL = window.SLUG_TO_REL || {};
 const KNOWN_IDS = new Set(CARDS.map(c => c.id));
@@ -819,7 +842,7 @@ const NOTE_MAX_LEN = 100000;
 const NOTES_TOTAL_MAX = 5 * 1024 * 1024;
 
 /* ADR-0007 §6：单键 {schemaVersion, appId, progress, favorites, notes}，与在线同构 */
-const state = { progress: {}, favorites: {}, notes: {} };
+const state = { progress: {}, readingStatus: {}, favorites: {}, notes: {}, tasks: {} };
 let charts = [];
 const $ = s => document.querySelector(s);
 
@@ -827,7 +850,7 @@ function persist(){
   try {
     localStorage.setItem(NEW_KEY, JSON.stringify({
       schemaVersion: 1, appId: BRAND.app,
-      progress: state.progress, favorites: state.favorites, notes: state.notes
+      progress: state.progress, readingStatus: state.readingStatus, favorites: state.favorites, notes: state.notes, tasks: state.tasks
     }));
     return {ok: true};
   } catch(e) {
@@ -845,6 +868,35 @@ function safeProgress(v){
   if(v && typeof v === 'object' && !Array.isArray(v)){
     for(const [k, val] of Object.entries(v)){
       if(val === 'done' || val === 'learning') out[k] = val;
+    }
+  }
+  return out;
+}
+function safeReadingStatus(v){
+  const out = {};
+  const allowed = new Set(['unstarted','read','attempted','verified','needs-review']);
+  if(v && typeof v === 'object' && !Array.isArray(v)){
+    for(const [k, val] of Object.entries(v)) if(allowed.has(val) && KNOWN_IDS.has(k)) out[k] = val;
+  }
+  return out;
+}
+function safeTasks(v){
+  const out = {};
+  const allowed = new Set(['unstarted','attempted','verified','needs-review']);
+  if(v && typeof v === 'object' && !Array.isArray(v)){
+    for(const [chapterId, taskMap] of Object.entries(v)){
+      if(!KNOWN_IDS.has(chapterId) || !isPlainObj(taskMap)) continue;
+      for(const [taskId, record] of Object.entries(taskMap)){
+        if(!record || typeof record !== 'object' || Array.isArray(record)) continue;
+        const status = allowed.has(record.status) ? record.status : 'unstarted';
+        const item = {status, attempts: Number.isFinite(record.attempts) ? Math.max(0, record.attempts) : 0};
+        if(typeof record.verifiedAt === 'string') item.verifiedAt = record.verifiedAt;
+        if(typeof record.evidenceRef === 'string') item.evidenceRef = record.evidenceRef;
+        if(typeof record.reviewDue === 'string') item.reviewDue = record.reviewDue;
+        if(record.evidence && typeof record.evidence === 'object' && !Array.isArray(record.evidence)) item.evidence = record.evidence;
+        if(!out[chapterId]) out[chapterId] = {};
+        out[chapterId][taskId] = item;
+      }
     }
   }
   return out;
@@ -876,8 +928,11 @@ function boot(){
     try { p = JSON.parse(raw); } catch(e){ console.warn('[lubook] 新键数据损坏，按空数据启动', e); }
     if(p && p.schemaVersion === 1 && p.appId === BRAND.app){
       state.progress = safeProgress(p.progress);
+      state.readingStatus = safeReadingStatus(p.readingStatus);
+      for(const [id, value] of Object.entries(state.progress)) state.readingStatus[id] ||= value === 'done' ? 'read' : 'attempted';
       state.favorites = safeFavorites(p.favorites);
       state.notes = safeNotes(p.notes);
+      state.tasks = safeTasks(p.tasks);
       for(const id of Object.keys(state.progress)) if(!KNOWN_IDS.has(id)) delete state.progress[id];
       for(const id of Object.keys(state.favorites)) if(!KNOWN_IDS.has(id)) delete state.favorites[id];
       for(const id of Object.keys(state.notes)) if(!KNOWN_IDS.has(id)) delete state.notes[id];
@@ -904,6 +959,7 @@ function boot(){
       const text = typeof val === 'string' ? val : (val && typeof val === 'object' ? val.text : '');
       if(text) state.notes[rel] = {text, updatedAt: (val && val.updatedAt) || LEGACY_EPOCH};
     }
+    for(const [id, value] of Object.entries(state.progress)) state.readingStatus[id] = value === 'done' ? 'read' : 'attempted';
     if(Object.keys(state.progress).length || Object.keys(state.favorites).length || Object.keys(state.notes).length)
       persist();
   } catch(e){ console.warn('[lubook] 旧键迁移失败', e); }
@@ -934,6 +990,75 @@ function initCharts(){
   });
 }
 
+function routeChapterId(node){ return node && node.chapterIds && node.chapterIds[0]; }
+function routeTaskRecord(node, task){
+  const chapterId = routeChapterId(node);
+  return chapterId && state.tasks[chapterId] ? state.tasks[chapterId][task.id] : null;
+}
+function routeTaskStatus(node, task){ return (routeTaskRecord(node, task) || {}).status || 'unstarted'; }
+function renderLearningRoute(){
+  const panel = $('#routePanel');
+  if(!panel || !LEARNING_ROUTE) return;
+  const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+  const nodeHtml = (node, index) => {
+    const tasks = (node.tasks || []).map(task => {
+      const status = routeTaskStatus(node, task);
+      const evidence = (task.evidence || []).map(item => esc(item.level)).join(' · ');
+      const label = status === 'verified' ? '已验证' : (status === 'attempted' ? '已尝试' : '开始任务');
+      return '<div class="offline-route-task" data-route-task="' + esc(node.id + '::' + task.id) + '">' +
+        '<span class="offline-route-task-title">' + esc(task.title) + '</span>' +
+        '<span class="evidence">证据：' + evidence + '</span>' +
+        '<button type="button" class="' + (status === 'verified' ? 'is-verified' : (status === 'attempted' ? 'is-attempted' : '')) + '" data-route-action="toggle-task">' + label + '</button>' +
+        '</div>';
+    }).join('');
+    const chapters = (node.chapterIds || []).map(id => {
+      const card = CARDS.find(item => item.id === id);
+      return card ? '<a href="#' + esc(card.anchor) + '">' + esc(card.title) + '</a>' : esc(id);
+    }).join('、');
+    return '<article class="offline-route-node" data-route-node="' + esc(node.id) + '">' +
+      '<div class="offline-route-node-head"><strong>' + (index + 1) + '. ' + esc(node.title) + '</strong><small>' + esc(node.estimatedMinutes) + ' 分钟 · ' + esc(node.kind) + '</small></div>' +
+      '<p>章节：' + chapters + '</p>' +
+      '<ul class="offline-route-node-outcomes">' + (node.outcomes || []).map(item => '<li>' + esc(item) + '</li>').join('') + '</ul>' +
+      tasks + '</article>';
+  };
+  panel.innerHTML = '<h2>' + esc(LEARNING_ROUTE.title) + '</h2><p>' + esc(LEARNING_ROUTE.description) + '</p>' +
+    '<div class="offline-route-meta"><span>适合：' + esc(LEARNING_ROUTE.audience) + '</span><span>版本：' + esc(LEARNING_ROUTE.version) + '</span></div>' +
+    '<div id="routeNodes">' + (LEARNING_ROUTE.nodes || []).map(nodeHtml).join('') + '</div>';
+  panel.hidden = false;
+  panel.querySelectorAll('[data-route-action="toggle-task"]').forEach(button => {
+    button.onclick = () => {
+      const key = button.closest('[data-route-task]').dataset.routeTask.split('::');
+      const node = LEARNING_ROUTE.nodes.find(item => item.id === key[0]);
+      const task = node && (node.tasks || []).find(item => item.id === key[1]);
+      if(node && task) toggleRouteTask(node, task);
+    };
+  });
+  panel.querySelectorAll('a[href^="#"]').forEach(link => link.onclick = () => setTimeout(route, 0));
+}
+function refreshRouteState(){
+  if(!LEARNING_ROUTE) return;
+  LEARNING_ROUTE.nodes.forEach(node => (node.tasks || []).forEach(task => {
+    const el = document.querySelector('[data-route-task="' + node.id + '::' + task.id + '"]');
+    if(!el) return;
+    const status = routeTaskStatus(node, task);
+    const button = el.querySelector('button');
+    button.classList.toggle('is-verified', status === 'verified');
+    button.classList.toggle('is-attempted', status === 'attempted');
+    button.textContent = status === 'verified' ? '已验证' : (status === 'attempted' ? '已尝试' : '开始任务');
+  }));
+}
+function toggleRouteTask(node, task){
+  const chapterId = routeChapterId(node);
+  if(!chapterId) return;
+  if(!state.tasks[chapterId]) state.tasks[chapterId] = {};
+  const current = state.tasks[chapterId][task.id] || {status:'unstarted', attempts:0};
+  const nextStatus = current.status === 'unstarted' ? 'attempted' : (current.status === 'attempted' ? 'verified' : 'unstarted');
+  if(nextStatus === 'unstarted') delete state.tasks[chapterId][task.id];
+  else state.tasks[chapterId][task.id] = { ...current, status: nextStatus, attempts: current.attempts + 1, verifiedAt: nextStatus === 'verified' ? new Date().toISOString() : current.verifiedAt, evidenceRef: task.evidence && task.evidence[0] ? task.evidence[0].id : current.evidenceRef, evidence: task.evidence && task.evidence[0] ? {level: task.evidence[0].level, command: task.evidence[0].command, expected: task.evidence[0].expectedOutput, artifacts: task.evidence[0].expectedArtifacts, createdAt: new Date().toISOString()} : current.evidence};
+  persist(); refreshRouteState();
+  toast(nextStatus === 'verified' ? '任务已验证' : (nextStatus === 'attempted' ? '已记录任务尝试' : '已清除任务状态'));
+}
+
 /* ---- 状态标记（progress: done | learning；favorites: boolean）---- */
 function refreshMarks(){
   CARDS.forEach(c => {
@@ -956,6 +1081,7 @@ function refreshMarks(){
   const m = CARDS.filter(c => state.progress[c.id] === 'learning').length;
   $('#progText').textContent = '已学 ' + n + ' / ' + CARDS.length + (m ? ' · 在学 ' + m : '');
   $('#progBar').style.width = (CARDS.length ? n / CARDS.length * 100 : 0) + '%';
+  refreshRouteState();
 }
 function toggleLearned(id){
   const cur = state.progress[id];
@@ -1090,6 +1216,8 @@ function exportBackup(){
     contentRevision: BRAND.contentRevision || 'unknown',
     exportedAt: new Date().toISOString(),
     progress: Object.assign({}, state.progress),
+    readingStatus: Object.assign({}, state.readingStatus),
+    tasks: JSON.parse(JSON.stringify(state.tasks)),
     favorites: Object.assign({}, state.favorites),
     notes
   };
@@ -1144,7 +1272,7 @@ function importBackup(text){
       }
       if(totalSize > NOTES_TOTAL_MAX) throw new Error('笔记总大小超过 5MB 上限');
     } catch(e){ return {ok:false, message:'导入失败：' + e.message}; }
-    state.progress = np; state.favorites = nf; state.notes = nn;
+    state.progress = np; state.readingStatus = nr; state.tasks = nt; state.favorites = nf; state.notes = nn;
     const saved = persist();
     if(!saved.ok) return {ok:false, message:'导入失败：本地存储写入失败（' + (saved.error || '未知错误') + '），数据已保留在当前会话，可先「导出数据」兜底'};
     refreshMarks(); renderNotes(); route();
@@ -1155,10 +1283,12 @@ function importBackup(text){
   if(p.appId !== BRAND.app) return {ok:false, message:'导入失败：appId 不匹配（文件为 ' + p.appId + '，当前为 ' + BRAND.app + '）'};
   if(p.schemaVersion !== 1) return {ok:false, message:'导入失败：版本不兼容（需要 schemaVersion=1）'};
 
-  const np = {}, nf = {}, nn = {};
+  const np = {}, nr = {}, nt = {}, nf = {}, nn = {};
   let totalSize = 0;
   try {
     if(p.progress != null && !isPlainObj(p.progress)) throw new Error('progress 字段必须是对象');
+    if(p.readingStatus != null && !isPlainObj(p.readingStatus)) throw new Error('readingStatus 字段必须是对象');
+    if(p.tasks != null && !isPlainObj(p.tasks)) throw new Error('tasks 字段必须是对象');
     if(p.favorites != null && !isPlainObj(p.favorites)) throw new Error('favorites 字段必须是对象');
     if(p.notes != null && !isPlainObj(p.notes)) throw new Error('notes 字段必须是对象');
     for(const [id, v] of Object.entries(p.progress || {})){
@@ -1167,7 +1297,22 @@ function importBackup(text){
       if(!KNOWN_IDS.has(rel)){ tomb.add(id); continue; }
       np[rel] = v;
     }
+    for(const [id, v] of Object.entries(p.readingStatus || {})){
+      const rel = stripPrefix(id);
+      if(!KNOWN_IDS.has(rel)){ tomb.add(id); continue; }
+      if(['unstarted','read','attempted','verified','needs-review'].includes(v)) nr[rel] = v;
+    }
+    for(const [chapterId, taskMap] of Object.entries(p.tasks || {})){
+      const relChapter = stripPrefix(chapterId);
+      if(!KNOWN_IDS.has(relChapter) || !isPlainObj(taskMap)){ tomb.add(chapterId); continue; }
+      for(const [taskId, record] of Object.entries(taskMap)){
+        if(!record || typeof record !== 'object' || Array.isArray(record)) continue;
+        if(!nt[relChapter]) nt[relChapter] = {};
+        nt[relChapter][taskId] = safeTasks({[relChapter]: {[taskId]: record}})[relChapter][taskId];
+      }
+    }
     for(const [id, v] of Object.entries(p.favorites || {})){
+
       if(typeof v !== 'boolean') throw new Error('favorites[' + id + '] 必须为 boolean');
       const rel = stripPrefix(id);
       if(!KNOWN_IDS.has(rel)){ tomb.add(id); continue; }
@@ -1186,7 +1331,7 @@ function importBackup(text){
   } catch(e){ return {ok:false, message:'导入失败：' + e.message}; }
 
   /* 默认 replace：整体替换后写新键并重渲染（与在线 HomePanel 一致） */
-  state.progress = np; state.favorites = nf; state.notes = nn;
+  state.progress = np; state.readingStatus = nr; state.tasks = nt; state.favorites = nf; state.notes = nn;
   const saved = persist();
   if(!saved.ok) return {ok:false, message:'导入失败：本地存储写入失败（' + (saved.error || '未知错误') + '），数据已保留在当前会话，可先「导出数据」兜底'};
   refreshMarks(); renderNotes(); route();
@@ -1224,7 +1369,7 @@ document.getElementById('tree').addEventListener('click', e => {
 });
 
 boot();
-renderTex(); initCharts(); bindNotes(); refreshMarks(); route();
+renderLearningRoute(); renderTex(); initCharts(); bindNotes(); refreshMarks(); route();
 """
 
 # ============================================================
@@ -1345,6 +1490,17 @@ def reconcile_with_manifest(cards, manifest_path, allow_missing=False):
           % (len(cards), built_imgs, man.get('revision')))
 
 
+def load_learning_route(app):
+    routes_dir = os.path.join(ROOT, 'apps', app, 'routes')
+    if not os.path.isdir(routes_dir):
+        return None
+    candidates = sorted(name for name in os.listdir(routes_dir) if name.endswith('.json'))
+    if not candidates:
+        return None
+    with open(os.path.join(routes_dir, candidates[0]), encoding='utf-8') as f:
+        return json.load(f)
+
+
 def main():
     ap = add_common_args()
     ap.add_argument('--published', action='store_true',
@@ -1366,6 +1522,7 @@ def main():
 
     app = args.app
     brand = brand_for(app)
+    learning_route = load_learning_route(app)
 
     only_pub = args.published
     cards = collect_cards(only_pub)
@@ -1426,7 +1583,9 @@ def main():
             .replace('__CSS__', CSS_STR)
             .replace('__TREE__', tree)
             .replace('__CARDS__', card_html)
-            .replace('__SEARCH__', json.dumps(search, ensure_ascii=False))
+                    .replace('__SEARCH__', json.dumps(search, ensure_ascii=False))
+            .replace('__ROUTE__', json.dumps(learning_route, ensure_ascii=False) if learning_route else 'null')
+            .replace('__ROUTE_PANEL__', '')
             .replace('__BRAND__', brand_js)
             .replace('__SLUGMAP__', slug_js)
             .replace('__RUNTIME__', RUNTIME_JS))

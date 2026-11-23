@@ -18,3 +18,5 @@ features:
   - title: 双形态交付
     details: 在线站点与离线单文件 HTML 共用同一份 Markdown。
 ---
+
+<LearningPanel />

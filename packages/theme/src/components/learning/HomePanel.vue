@@ -4,10 +4,12 @@
 import { computed, onMounted, ref } from 'vue'
 import { withBase } from 'vitepress'
 import { useLearning } from './store'
+import RoutePanel from './RoutePanel.vue'
 
 const learning = useLearning()
 const s = computed(() => learning.stats())
 const saveState = computed(() => learning.saveState)
+const routes = computed(() => learning.routes)
 // 静态构建期没有 localStorage，仓储会如实标记不可持久化；但那份状态不属于用户浏览器。
 // 等 mounted 后再展示，避免 SSG 产物把"仅本次会话"写进 HTML 并与客户端水合结果冲突。
 const mounted = ref(false)
@@ -119,6 +121,9 @@ function cancelImport() {
       </div>
     </div>
 
+    <div v-if="mounted && routes.length" class="hh-hp-routes">
+      <RoutePanel v-for="route in routes" :key="route.routeId" :route="route" />
+    </div>
     <div v-if="importText" class="hh-hp-import-choice">
       <span class="hh-hp-import-name">已选择「{{ importName }}」，请选择导入方式：</span>
       <button type="button" @click="runImport('merge')">合并导入（保留现有数据）</button>

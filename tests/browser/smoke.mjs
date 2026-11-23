@@ -162,6 +162,27 @@ async function visit(browser, url, label, failures, checks = {}, setupPage) {
       assert((await page.locator('.hh-home-panel').innerText()).includes('已学 1'),
         `${label}: learning fixture progress not visible`, failures)
     }
+    if (checks.learningRouteSelector) {
+      assert(await page.locator(checks.learningRouteSelector).count() > 0,
+        `${label}: missing learning route ${checks.learningRouteSelector}`, failures)
+      if (checks.learningTaskSelector) {
+        const taskSelector = checks.learningTaskSelector
+        assert(await page.locator(taskSelector).count() > 0,
+          `${label}: missing learning task ${taskSelector}`, failures)
+        const details = page.locator('.hh-route-node-details').first()
+        if (await details.count() > 0) await details.locator(':scope > summary').click()
+        const taskButton = page.locator(`${taskSelector} button`).first()
+        if (await taskButton.count() > 0) {
+          await taskButton.click()
+          await page.waitForTimeout(80)
+          assert(await page.locator(`${taskSelector} .hh-task-status.is-attempted`).count() > 0,
+            `${label}: task attempt did not update`, failures)
+          await page.reload({ waitUntil: 'networkidle' })
+          assert(await page.locator(`${taskSelector} .hh-task-status.is-attempted`).count() > 0,
+            `${label}: task attempt did not survive refresh`, failures)
+        }
+      }
+    }
     if (checks.noOverflow) {
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
       assert(overflow <= 1, `${label}: horizontal overflow ${overflow}px`, failures)
@@ -226,6 +247,8 @@ async function main() {
         selector: checks.homeSelector || 'h1',
         backHref: base,
         homeProgress: Boolean(installFixture),
+        learningRouteSelector: checks.learningRouteSelector,
+        learningTaskSelector: checks.learningTaskSelector,
         noOverflow: true,
         viewport: { width: 1440, height: 1000 }
       }, installFixture)

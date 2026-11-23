@@ -121,7 +121,9 @@
         "representativeSelector": "h1",
         "requireFormula": true,
         "requireImage": true,
-        "mobile": true
+        "mobile": true,
+        "learningRouteSelector": ".hh-route-panel",
+        "learningTaskSelector": ".hh-task-panel"
       },
       "learningPolicy": {
         "enabled": true,

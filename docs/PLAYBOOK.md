@@ -190,3 +190,22 @@ pnpm build:<app>
 ### 学习路线与实践证据
 
 路线文件使用 packages/content-core/src/learning-routes.ts 和 packages/tooling/src/learning_routes.py 的同一契约。先运行 TypeScript/Python validator，再由后续 example gate 执行命令。完整字段见 [docs/LEARNING-ROUTES.md](LEARNING-ROUTES.md)。
+
+
+## 13. STM32F4 路线与发布验收
+
+`apps/embedded/routes/stm32f4-baseline.json` 是第一条纵向学习路线，正文章节通过章节 id 引用，工程样例位于 `examples/embedded/stm32f4-blinky/`。修改路线或样例后先运行路线契约测试和样例静态检查，再运行 `corepack pnpm build:embedded`。
+
+嵌入式分册首页的路线面板展示节点、任务和下一步入口，章节页的“本章任务”记录任务状态和证据摘要。离线构建会读取同一个 route JSON，学习导出信封中的 `readingStatus` 与 `tasks` 在在线和离线之间保持兼容。
+
+发布批次按 [`RELEASE-CHECKLIST.md`](RELEASE-CHECKLIST.md) 执行。最小闭环命令如下：
+
+```powershell
+corepack pnpm verify:all
+corepack pnpm bundle:pages
+corepack pnpm release:verify
+corepack pnpm test:browser --dir .bundle --base /lubook/ --learning-fixture tests/browser/fixtures/learning-roundtrip.json
+python -m unittest discover -s packages/tooling/test -p "test_*.py"
+```
+
+当前环境缺少 Arm GNU Toolchain、CMake 和真实开发板时，STM32F4 样例只报告 `static` 证据。不要把静态检查结果写成 `build` 或 `hardware` 结果。

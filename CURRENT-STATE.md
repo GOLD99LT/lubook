@@ -2,7 +2,7 @@
 
 > 这是项目唯一的“现在到哪了”入口。历史状态保存在 [`docs/history/`](docs/history/)。本文件记录代码基线、可复现验证结果、已知限制和下一步工作。章节数量、字数和 SVG 数量只能作为规模指标，不能单独作为完成判据。
 
-- 最后更新：2026-11-23
+- 最后更新：2026-11-24
 - 代码基线：`05536631ae0d81dfa4ba94c1d1feabfc55c23752`（与 `origin/main` 一致）
 - 当前工作分支：`codex/lubook-baseline-and-contracts`
 - 本次基线验证：`corepack pnpm verify:all` 退出 0
@@ -29,16 +29,16 @@
 | 学习数据仓储 | 本地验证 | `130 passed, 0 failed`，覆盖迁移、隔离、导入导出和存储失败 |
 | 路由稳定性 | 本地验证 | hardware 141、embedded 43、embedded-linux 36 条快照零差异 |
 | app registry | 本地验证 | `apps/registry.json` 严格校验目录、package.json、SUMMARY 和质量策略 |
-| 浏览器冒烟 | 待补齐 | 当前主要依赖构建和人工抽验，尚未形成统一多 app 自动化门禁 |
-| 真实工程样例 | 待补齐 | 仓库还没有受版本管理的 STM32F4 或 QEMU AArch64 完整示例工程 |
-| 发布追溯 | 部分实现 | 双站 workflow 存在，发布制品与线上证据尚未统一写入当前状态 |
+| 浏览器冒烟 | 本地验证 | bundle smoke 覆盖门户、三个内容 app、代表章、资源失败、移动端、路线任务点击与刷新恢复 |
+| 真实工程样例 | STM32F4 第一版已接入 | `examples/embedded/stm32f4-blinky` 有源码、startup、linker、构建脚本和 static fallback；当前环境缺少 Arm 工具链与 CMake，暂无真实 ELF/硬件证据 |
+| 发布追溯 | 本地验证 | `.bundle/release.json` 记录 commit、manifest、路由快照和离线摘要，`release:verify` 与 bundle smoke 已接入 |
 
 ## 3. 当前已知限制
 
 1. `embedded` 构建中 `ld` 代码块会退回普通文本高亮，`embedded-linux` 中 `dts` 和 `kconfig` 也会退回普通文本高亮。内容可读，但代码学习体验和语义识别仍不完整。
 2. 三个内容 app 的构建仍出现大于 500 kB 的 chunk 警告，需要建立包体预算和回归阈值。
 3. 新分册有完整 Markdown 内容和图示，但尚未提供可独立复现的 C、启动文件、链接脚本、DTS、Makefile、QEMU 或 Buildroot 工程。
-4. `AGENTS.md`、`ARCHITECTURE.md` 和历史 ADR 中仍残留“embedded 尚未立项”的旧表述，容易让后续协作者误判当前范围。本轮将统一这些事实入口。
+4. `AGENTS.md`、`ARCHITECTURE.md` 和历史 ADR 中仍保留部分历史阶段描述，当前事实以本文件、ADR-0021 和本批 release.json 为准。
 5. `verify:all` 证明了结构、构建和离线对账正确，不能替代真实板卡、独立环境和线上站点验证。
 
 ## 4. 产品方向
@@ -55,10 +55,9 @@ MCU 纵向试点固定 STM32F4 主线。嵌入式 Linux 纵向试点固定 QEMU 
 
 ## 5. 下一步工作
 
-1. 增加多 app 浏览器冒烟，覆盖门户、分册首页、代表章节、公式、图片和返回路径。
-2. 加入 STM32F4 最小工程纵向样例，先验证启动、链接脚本、GPIO 和调试输出。
-3. 加入 QEMU AArch64 最小工程纵向样例，先验证交叉编译、启动链、设备树边界和用户空间程序。
-4. 形成批次发布检查表，记录提交、manifest revision、路由、离线、学习数据、浏览器和线上 HTTP 证据。
+1. 在具备 Arm GNU Toolchain、CMake 和开发板的环境补充 STM32F4 的 build 与 hardware 证据。
+2. 以同一契约评估 QEMU AArch64 纵向样例，先补需求证据和 ADR。
+3. 发布前按 [`docs/RELEASE-CHECKLIST.md`](docs/RELEASE-CHECKLIST.md) 记录线上 HTTP 证据。
 
 ## 6. 不变约束
 
@@ -67,3 +66,10 @@ MCU 纵向试点固定 STM32F4 主线。嵌入式 Linux 纵向试点固定 QEMU 
 - Python 离线和质检工具保持标准库实现。
 - 不引入 IndexedDB、后端、云同步、PWA、全站仿真平台或复杂题库系统。
 - 未经用户明确授权，不 push、不部署、不合并 `main`。
+
+
+## 7. 第一版三阶段重构出口
+
+阶段一的 AppContract、学习路线/证据契约、环境检查、release.json 和多 app browser smoke 已落地。阶段二的 STM32F4 路线、工程样例和工具链边界已落地。阶段三的阅读状态、任务状态、证据摘要、在线路线面板、章节任务面板、离线路线面板和学习数据 round-trip 已落地。
+
+本批本地验证命令包括 `corepack pnpm verify:all`、`corepack pnpm bundle:pages`、`corepack pnpm release:verify`、`corepack pnpm test:browser --dir .bundle --base /lubook/ --learning-fixture tests/browser/fixtures/learning-roundtrip.json`、学习仓储测试、路线契约测试和离线路线 parity 测试。

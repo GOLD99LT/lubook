@@ -354,3 +354,341 @@
 .hh-hp-toast.is-error {
   color: var(--hh-pitfall);
 }
+
+
+/* ---- 路线与任务面板 ---- */
+.hh-hp-routes {
+  margin-top: 24px;
+}
+.hh-route-panel {
+  display: grid;
+  gap: 14px;
+}
+.hh-route-card {
+  padding: 18px 20px;
+  border: 1px solid var(--hh-line);
+  border-radius: 12px;
+  background: var(--vp-c-bg);
+}
+.hh-route-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+}
+.hh-route-kicker,
+.hh-route-node-kind,
+.hh-route-next-label {
+  color: var(--vp-c-text-2);
+  font-size: 12px;
+  letter-spacing: .04em;
+}
+.hh-route-title {
+  margin: 4px 0 6px;
+  font-size: 20px;
+  line-height: 1.35;
+}
+.hh-route-description,
+.hh-route-audience,
+.hh-route-next span {
+  color: var(--vp-c-text-2);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.hh-route-progress {
+  display: grid;
+  gap: 2px;
+  min-width: 150px;
+  text-align: right;
+}
+.hh-route-progress strong {
+  color: var(--hh-blue);
+  font-family: var(--vp-font-family-mono);
+  font-size: 28px;
+  line-height: 1;
+}
+.hh-route-progress span {
+  color: var(--vp-c-text-2);
+  font-size: 12px;
+}
+.hh-route-bar {
+  height: 8px;
+  margin-top: 14px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: var(--vp-c-divider);
+}
+.hh-route-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--hh-blue);
+  transition: width .25s ease;
+}
+.hh-route-audience {
+  margin-top: 8px;
+}
+.hh-route-nodes {
+  display: grid;
+  gap: 10px;
+}
+.hh-route-node {
+  display: grid;
+  grid-template-columns: 32px 1fr;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--hh-line);
+  border-radius: 10px;
+  background: var(--vp-c-bg);
+}
+.hh-route-node-marker {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--vp-c-bg-soft);
+  color: var(--vp-c-text-2);
+  font-family: var(--vp-font-family-mono);
+  font-size: 12px;
+  font-weight: 700;
+}
+.hh-route-node.is-verified .hh-route-node-marker {
+  background: var(--hh-blue);
+  color: #fff;
+}
+.hh-route-node-main {
+  min-width: 0;
+}
+.hh-route-node-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.hh-route-node-head h4 {
+  margin: 2px 0 0;
+  font-size: 16px;
+}
+.hh-route-node-head h4 a {
+  color: var(--vp-c-text-1);
+  text-decoration: none;
+}
+.hh-route-node-head h4 a:hover {
+  color: var(--hh-blue);
+}
+.hh-route-node-status {
+  flex: none;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--vp-c-bg-soft);
+  color: var(--vp-c-text-2);
+  font-size: 12px;
+}
+.hh-route-node.is-verified .hh-route-node-status {
+  background: color-mix(in srgb, var(--hh-blue) 14%, transparent);
+  color: var(--hh-blue);
+}
+.hh-route-outcomes {
+  margin: 8px 0;
+  padding-left: 18px;
+  color: var(--vp-c-text-2);
+  font-size: 13px;
+}
+.hh-route-node-details {
+  margin-top: 10px;
+  border-top: 1px dashed var(--hh-line);
+  padding-top: 8px;
+}
+.hh-route-node-details summary {
+  cursor: pointer;
+  color: var(--hh-blue);
+  font-size: 13px;
+}
+.hh-route-next {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--hh-line);
+  border-radius: 10px;
+  background: var(--vp-c-bg-soft);
+}
+.hh-route-next strong {
+  display: block;
+  margin: 2px 0;
+}
+.hh-route-next-link {
+  flex: none;
+  border-radius: 8px;
+  background: var(--hh-blue);
+  color: #fff;
+  padding: 7px 12px;
+  font-size: 13px;
+  text-decoration: none;
+}
+.hh-route-next.is-complete {
+  border-color: var(--hh-blue);
+}
+.hh-task-panel {
+  margin-top: 10px;
+  padding: 14px;
+  border: 1px solid var(--hh-line);
+  border-radius: 10px;
+  background: var(--vp-c-bg-soft);
+}
+.hh-task-panel.is-compact {
+  padding: 12px;
+}
+.hh-task-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.hh-task-node {
+  color: var(--vp-c-text-2);
+  font-size: 11px;
+}
+.hh-task-title {
+  margin: 2px 0 0;
+  font-size: 15px;
+}
+.hh-task-status {
+  flex: none;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--vp-c-bg);
+  color: var(--vp-c-text-2);
+  font-size: 12px;
+}
+.hh-task-status.is-verified {
+  background: color-mix(in srgb, var(--hh-blue) 14%, transparent);
+  color: var(--hh-blue);
+}
+.hh-task-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin-top: 8px;
+  color: var(--vp-c-text-2);
+  font-size: 12px;
+}
+.hh-task-outcomes {
+  margin: 8px 0;
+  padding-left: 18px;
+  color: var(--vp-c-text-2);
+  font-size: 13px;
+}
+.hh-task-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.hh-task-actions button,
+.hh-task-save {
+  border: 1px solid var(--hh-line);
+  border-radius: 7px;
+  background: var(--vp-c-bg);
+  color: var(--vp-c-text-1);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  padding: 5px 10px;
+}
+.hh-task-actions button.active,
+.hh-task-save {
+  border-color: var(--hh-blue);
+  color: var(--hh-blue);
+}
+.hh-task-actions button.is-plain {
+  color: var(--vp-c-text-2);
+}
+.hh-task-evidence {
+  margin-top: 10px;
+  border-top: 1px dashed var(--hh-line);
+  padding-top: 8px;
+  font-size: 12px;
+}
+.hh-task-evidence summary {
+  cursor: pointer;
+  color: var(--hh-blue);
+}
+.hh-task-evidence-definition {
+  display: grid;
+  gap: 5px;
+  margin: 8px 0;
+  color: var(--vp-c-text-2);
+  line-height: 1.55;
+}
+.hh-task-evidence-definition code {
+  overflow-x: auto;
+  padding: 5px 7px;
+  border-radius: 5px;
+  background: var(--vp-c-bg);
+}
+.hh-task-evidence-form {
+  display: grid;
+  gap: 8px;
+}
+.hh-task-evidence-form label {
+  display: grid;
+  gap: 4px;
+  color: var(--vp-c-text-2);
+}
+.hh-task-evidence-form input,
+.hh-task-evidence-form textarea {
+  width: 100%;
+  border: 1px solid var(--hh-line);
+  border-radius: 6px;
+  background: var(--vp-c-bg);
+  color: var(--vp-c-text-1);
+  font: inherit;
+  font-size: 13px;
+  padding: 7px 9px;
+}
+.hh-task-saved-evidence,
+.hh-task-feedback {
+  margin-top: 8px;
+  color: var(--vp-c-text-2);
+  font-size: 12px;
+}
+.hh-task-feedback.is-error {
+  color: var(--hh-pitfall);
+}
+.hh-chapter-tasks {
+  margin-top: 22px;
+  border-top: 1px solid var(--hh-line);
+  padding-top: 16px;
+}
+.hh-chapter-tasks-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.hh-chapter-tasks-head h3 {
+  margin: 0;
+  font-size: 18px;
+}
+.hh-chapter-tasks-head span {
+  color: var(--vp-c-text-2);
+  font-size: 12px;
+}
+@media (max-width: 640px) {
+  .hh-route-card-head,
+  .hh-route-node-head,
+  .hh-route-next,
+  .hh-chapter-tasks-head {
+    display: block;
+  }
+  .hh-route-progress {
+    margin-top: 12px;
+    text-align: left;
+  }
+  .hh-route-node-status,
+  .hh-route-next-link {
+    display: inline-block;
+    margin-top: 8px;
+  }
+}

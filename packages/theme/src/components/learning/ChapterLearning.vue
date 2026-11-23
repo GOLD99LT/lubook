@@ -5,6 +5,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useData } from 'vitepress'
 import { useLearning } from './store'
+import TaskPanel from './TaskPanel.vue'
 
 const { page } = useData()
 const learning = useLearning()
@@ -25,6 +26,11 @@ onMounted(() => {
 const persistFailed = computed(() => mounted.value && !learning.saveState.ok)
 // persistent=false：降级到内存，读写仍可用，但保存提示必须诚实显示"仅本次会话"。
 const persistUnavailable = computed(() => mounted.value && !learning.saveState.persistent)
+
+const routeTasks = computed(() => learning.routes.flatMap((route) => route.nodes.flatMap((node) => {
+  if (!node.chapterIds.includes(currentPath.value)) return []
+  return node.tasks.map((task) => ({ task, node, route }))
+})))
 
 // SPA 切章时刷新笔记内容
 watch(currentPath, (p) => {
@@ -151,5 +157,20 @@ function exportBackup() {
         @input="onNoteInput"
       ></textarea>
     </div>
+
+    <section v-if="routeTasks.length" class="hh-chapter-tasks">
+      <div class="hh-chapter-tasks-head">
+        <h3>本章任务</h3>
+        <span>完成任务并记录证据摘要</span>
+      </div>
+      <TaskPanel
+        v-for="item in routeTasks"
+        :key="`${item.node.id}:${item.task.id}`"
+        :task="item.task"
+        :chapter-id="currentPath"
+        :node-title="item.node.title"
+        :source-revision="item.route.version"
+      />
+    </section>
   </div>
 </template>

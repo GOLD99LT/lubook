@@ -29,4 +29,4 @@ corepack pnpm test:browser --dir .bundle --base /lubook/
 corepack pnpm test:browser --dir .bundle --base / --learning-fixture tests/browser/fixtures/learning-roundtrip.json
 ```
 
-fixture 只用于浏览器验收，不修改 `@lubook/learning` 的仓储契约。CI 应在上传 release bundle 前执行默认 smoke，必要时单独执行 fixture smoke。fixture smoke 当前会暴露学习运行时的 `readingStatus is not defined` 问题，导致首页进度和章节已学状态无法恢复，修复该运行时问题后再将 fixture smoke 设为必过门禁。
+fixture 只用于浏览器验收，不修改 `@lubook/learning` 的仓储契约。CI 应在上传 release bundle 前执行默认 smoke，并在同一 bundle 上执行 fixture smoke。fixture smoke 会验证阅读状态、任务状态和刷新后的本地恢复。
