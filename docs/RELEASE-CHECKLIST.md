@@ -20,6 +20,7 @@
 
 - [ ] `corepack pnpm test:browser --dir .bundle --base /lubook/` 通过。
 - [ ] 使用 `tests/browser/fixtures/learning-roundtrip.json` 在同一 bundle 上执行 fixture smoke。
+- [ ] 对 `dist/embedded.html` 执行离线浏览器 smoke，确认路线任务状态刷新恢复。
 - [ ] 门户卡片进入分册，返回门户，代表章公式、图片、移动端布局和请求失败检查通过。
 - [ ] 对维护学习路线的分册验证路线卡片、任务状态点击、刷新恢复和证据摘要入口。
 

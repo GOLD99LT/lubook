@@ -246,6 +246,12 @@ jobs:
           RELEASE_BASE: ${{ inputs.vp_base || '/' }}
         run: pnpm test:browser --dir .bundle --base "$RELEASE_BASE"
 
+      - name: Build embedded offline page
+        run: pnpm offline:embedded
+
+      - name: Offline browser smoke
+        run: pnpm test:browser:offline --dir dist --app embedded
+
       - name: Upload release bundle
         uses: actions/upload-artifact@v4
         with:

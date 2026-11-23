@@ -29,7 +29,7 @@
 | 学习数据仓储 | 本地验证 | `130 passed, 0 failed`，覆盖迁移、隔离、导入导出和存储失败 |
 | 路由稳定性 | 本地验证 | hardware 141、embedded 43、embedded-linux 36 条快照零差异 |
 | app registry | 本地验证 | `apps/registry.json` 严格校验目录、package.json、SUMMARY 和质量策略 |
-| 浏览器冒烟 | 本地验证 | bundle smoke 覆盖门户、三个内容 app、代表章、资源失败、移动端、路线任务点击与刷新恢复 |
+| 浏览器冒烟 | 本地验证 | bundle smoke 覆盖门户、三个内容 app、代表章、资源失败、移动端、路线任务点击与刷新恢复；离线 smoke 覆盖 `dist/embedded.html` 路线任务刷新恢复 |
 | 真实工程样例 | STM32F4 第一版已接入 | `examples/embedded/stm32f4-blinky` 有源码、startup、linker、构建脚本和 static fallback；当前环境缺少 Arm 工具链与 CMake，暂无真实 ELF/硬件证据 |
 | 发布追溯 | 本地验证 | `.bundle/release.json` 记录 commit、manifest、路由快照和离线摘要，`release:verify` 与 bundle smoke 已接入 |
 

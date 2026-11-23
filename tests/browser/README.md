@@ -30,3 +30,13 @@ corepack pnpm test:browser --dir .bundle --base / --learning-fixture tests/brows
 ```
 
 fixture 只用于浏览器验收，不修改 `@lubook/learning` 的仓储契约。CI 应在上传 release bundle 前执行默认 smoke，并在同一 bundle 上执行 fixture smoke。fixture smoke 会验证阅读状态、任务状态和刷新后的本地恢复。
+
+
+离线单文件浏览器验收：
+
+```powershell
+corepack pnpm -F @lubook/embedded offline
+corepack pnpm test:browser:offline --dir dist --app embedded
+```
+
+这条检查会打开 `dist/embedded.html`，点击第一条路线任务，确认任务状态写入本地存储并在刷新后恢复。

@@ -46,7 +46,8 @@
     "quality:embedded-linux": "python run_quality.py --app embedded-linux --skip-grounds",
     "freeze:embedded-linux": "python packages/tooling/src/freeze_manifest.py --app embedded-linux --accept",
     "offline:embedded-linux": "pnpm run freeze:embedded-linux && python packages/tooling/src/build_single_html.py --app embedded-linux --manifest .generated/embedded-linux-content-manifest.json",
-    "check:environment": "python packages/tooling/src/check_environment.py --root ."
+    "check:environment": "python packages/tooling/src/check_environment.py --root .",
+    "test:browser:offline": "node tests/browser/offline-smoke.mjs"
   },
   "devDependencies": {
     "playwright": "1.56.0",

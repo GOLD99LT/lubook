@@ -50,6 +50,7 @@ pnpm release:verify  # 校验 .bundle/release.json 的追溯字段与制品哈�
 - `pnpm verify:all`：遍历 `apps/*`，门户构建、内容 app 构建 + run_quality（路由/内容快照 + validate/scan_math/scan_grounds/scan_svg_order）+ 离线对账，最后 learning 单测。
 - `pnpm quality:hardware`：仅硬件分册质检。
 - `pnpm test:browser`：验证门户、分册、代表章、资源失败、移动端和学习路线任务刷新恢复。
+- `pnpm test:browser:offline --dir dist --app embedded`：验证离线单文件路线任务刷新恢复。
 - [`docs/RELEASE-CHECKLIST.md`](docs/RELEASE-CHECKLIST.md)：发布前的统一检查表。
 - 已发布 URL 受 `tests/<app>.routes.snapshot.json` 保护，任何路径变更须先写 ADR。
 
