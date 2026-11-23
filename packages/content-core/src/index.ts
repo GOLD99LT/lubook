@@ -302,3 +302,5 @@ export function fingerprint(manifest: ContentManifest, srcDir: string): Manifest
     overallChecksum: '',
   }
 }
+
+export * from './learning-routes.ts'

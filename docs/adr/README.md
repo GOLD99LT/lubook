@@ -23,6 +23,7 @@
 | [ADR-0015](ADR-0015-current-baseline.md) | 当前多分册基线与状态入口 | Accepted |
 | [ADR-0016](ADR-0016-app-registry.md) | 统一 app registry | Accepted |
 | [ADR-0017](ADR-0017-browser-smoke-acceptance.md) | 浏览器冒烟验收作为发布前质量门禁 | Accepted |
+| [ADR-0018](ADR-0018-learning-routes-and-evidence.md) | 学习路线与实践证据契约 | Accepted |
 
 ## 规则
 
