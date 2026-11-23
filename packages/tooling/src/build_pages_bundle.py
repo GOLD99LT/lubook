@@ -20,7 +20,8 @@ import os, sys, shutil, subprocess, argparse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from paths_util import REPO_ROOT, list_app_records, app_dist, pnpm_cmd
+from paths_util import REPO_ROOT, list_app_records, app_dist, pnpm_cmd, app_build_script
+from release import write_release_metadata
 
 
 def normalize_base(vp):
@@ -85,9 +86,10 @@ def find_pnpm():
     return pnpm_cmd()
 
 
-def run_build(pnpm, app, env):
+def run_build(pnpm, record, env):
+    app = record['slug']
     print('--- 构建 app=%s（VP_BASE=%s）---' % (app, env['VP_BASE']))
-    p = subprocess.run(pnpm + ['run', 'build:' + app], cwd=REPO_ROOT, env=env)
+    p = subprocess.run(pnpm + ['--filter', record['packageName'], 'docs:build'], cwd=REPO_ROOT, env=env)
     return p.returncode
 
 
@@ -134,8 +136,9 @@ def main():
 
     # 1) 构建（base 在构建期烘焙）
     if not args.skip_build:
-        for app in apps:
-            rc = run_build(pnpm, app, env)
+        for record in records:
+            app = record['slug']
+            rc = run_build(pnpm, record, env)
             if rc != 0:
                 print('app=%s 构建失败（exit %d）' % (app, rc))
                 sys.exit(rc)
@@ -163,10 +166,20 @@ def main():
 
     # 3) 离线单文件（可选）
     if args.include_offline:
-        for app in apps:
-            offline = os.path.join(REPO_ROOT, 'dist', app + '.html')
+        for record in records:
+            output = record['offlineOutput']
+            if not output:
+                continue
+            offline = os.path.join(REPO_ROOT, 'dist', output)
             if os.path.isfile(offline):
-                shutil.copy2(offline, os.path.join(out, app + '.html'))
+                shutil.copy2(offline, os.path.join(out, output))
+
+    release_path = write_release_metadata(
+        repo_root=REPO_ROOT,
+        bundle_dir=out,
+        apps=apps,
+        base=vp,
+    )
 
     # 4) 报告
     print('\n=== bundle 已组装：%s（VP_BASE=%s）===' % (out, vp))
@@ -174,6 +187,7 @@ def main():
         print('  %-10s -> %s' % (app, path))
     if args.include_offline:
         print('  （已含离线单文件 dist/<app>.html）')
+    print('  release   -> %s' % release_path)
 
 
 if __name__ == '__main__':

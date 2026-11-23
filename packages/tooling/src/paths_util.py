@@ -35,8 +35,12 @@ DEFAULT_OUT_DIST = os.path.join(REPO_ROOT, 'dist')
 _SLUG_RE = re.compile(r'^[a-z0-9]+(?:-[a-z0-9]+)*$')
 _REGISTRY_KEYS = {
     'appId', 'slug', 'kind', 'packageName', 'title', 'description',
-    'docsDir', 'available', 'content', 'skipGrounds'
+    'docsDir', 'available', 'content', 'skipGrounds', 'base', 'entryRoute',
+    'commands', 'partRegistry', 'representativeRoutes', 'offlineOutput',
+    'browserChecks', 'learningPolicy', 'examples', 'releaseStatus'
 }
+_ROUTE_RE = re.compile(r'^/(?!/)[^?#]*$')
+_RELEASE_STATUSES = {'local', 'candidate', 'published'}
 
 
 def pnpm_cmd():
@@ -61,8 +65,8 @@ def _require_string(entry, key):
 
 def validate_registry(data, repo_root=None):
     """验证 registry 结构，并在给出 repo_root 时验证 app 文件契约。"""
-    if not isinstance(data, dict) or data.get('schemaVersion') != 1:
-        raise ValueError('apps/registry.json must have schemaVersion=1')
+    if not isinstance(data, dict) or data.get('schemaVersion') != 2:
+        raise ValueError('apps/registry.json must have schemaVersion=2')
     entries = data.get('apps')
     if not isinstance(entries, list) or not entries:
         raise ValueError('apps/registry.json must contain a non-empty apps array')
@@ -102,6 +106,51 @@ def validate_registry(data, repo_root=None):
             raise ValueError('invalid app slug: %s' % slug)
         if kind not in ('portal', 'content'):
             raise ValueError('invalid app kind for %s: %s' % (slug, kind))
+        if entry.get('base') not in ('root', 'slug'):
+            raise ValueError('registry entry %s base must be root or slug' % slug)
+        entry_route = _require_string(entry, 'entryRoute')
+        if not _ROUTE_RE.fullmatch(entry_route) or '..' in entry_route:
+            raise ValueError('registry entry %s entryRoute must be a safe absolute route' % slug)
+        commands = entry.get('commands')
+        if not isinstance(commands, dict) or not isinstance(commands.get('build'), str) or not commands['build'].strip():
+            raise ValueError('registry entry %s commands.build must be a non-empty string' % slug)
+        if not isinstance(commands.get('generate'), str) or not commands['generate'].strip():
+            raise ValueError('registry entry %s commands.generate must be a non-empty string' % slug)
+        parts = entry.get('partRegistry')
+        if not isinstance(parts, dict) or any(not str(k).isdigit() or not isinstance(v, str) or not v.strip() for k, v in parts.items()):
+            raise ValueError('registry entry %s partRegistry must map numeric keys to strings' % slug)
+        routes = entry.get('representativeRoutes')
+        if not isinstance(routes, list):
+            raise ValueError('registry entry %s representativeRoutes must be an array' % slug)
+        for route in routes:
+            if not isinstance(route, dict) or not isinstance(route.get('path'), str) or not _ROUTE_RE.fullmatch(route['path']) or '..' in route['path']:
+                raise ValueError('registry entry %s route path must start with / and be safe' % slug)
+            if not isinstance(route.get('label'), str) or not route['label'].strip():
+                raise ValueError('registry entry %s route label must be a non-empty string' % slug)
+        if kind == 'content' and not routes:
+            raise ValueError('content app %s must define representativeRoutes' % slug)
+        offline = entry.get('offlineOutput')
+        if kind == 'content' and (not isinstance(offline, str) or not offline.endswith('.html') or '/' in offline or '\\' in offline):
+            raise ValueError('content app %s offlineOutput must be a file name ending in .html' % slug)
+        if kind == 'portal' and offline is not None:
+            raise ValueError('portal offlineOutput must be null')
+        checks = entry.get('browserChecks')
+        if not isinstance(checks, dict) or not isinstance(checks.get('homeSelector'), str) or not checks['homeSelector'].strip() or not isinstance(checks.get('representativeSelector'), str) or not checks['representativeSelector'].strip():
+            raise ValueError('registry entry %s browserChecks must define homeSelector and representativeSelector' % slug)
+        learning = entry.get('learningPolicy')
+        if not isinstance(learning, dict) or not isinstance(learning.get('enabled'), bool):
+            raise ValueError('registry entry %s learningPolicy.enabled must be boolean' % slug)
+        if kind == 'content' and learning['enabled']:
+            expected_key = 'lubook.v1.%s.learning' % slug
+            if learning.get('storageKey') != expected_key:
+                raise ValueError('content app %s learningPolicy.storageKey must be %s' % (slug, expected_key))
+        if kind == 'portal' and learning['enabled']:
+            raise ValueError('portal learningPolicy.enabled must be false')
+        examples = entry.get('examples')
+        if not isinstance(examples, list) or any(not isinstance(item, str) or not item.strip() or item.startswith(('/', '\\')) or '..' in item for item in examples):
+            raise ValueError('registry entry %s examples must be safe relative paths' % slug)
+        if entry.get('releaseStatus') not in _RELEASE_STATUSES:
+            raise ValueError('registry entry %s releaseStatus is invalid' % slug)
         if package_name != '@lubook/' + slug:
             raise ValueError('packageName must match @lubook/<slug> for %s' % slug)
         expected_docs_dir = os.path.join('apps', slug, 'docs').replace(os.sep, '/')
@@ -160,6 +209,23 @@ def load_app_registry(path=REGISTRY_PATH, repo_root=REPO_ROOT):
     except (OSError, json.JSONDecodeError) as exc:
         raise ValueError('cannot read app registry %s: %s' % (path, exc)) from exc
     return validate_registry(data, repo_root=repo_root)
+
+
+def app_build_script(record):
+    return record['commands']['build']
+
+
+def app_generate_script(record):
+    return record['commands']['generate']
+
+
+def app_base(record, vp_base='/'):
+    base = vp_base or '/'
+    if not base.startswith('/'):
+        base = '/' + base
+    if not base.endswith('/'):
+        base += '/'
+    return base if record['base'] == 'root' else base + record['slug'] + '/'
 
 
 def list_app_records():

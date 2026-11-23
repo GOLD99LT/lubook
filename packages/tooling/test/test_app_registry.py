@@ -13,7 +13,7 @@ from paths_util import load_app_registry, validate_registry
 class AppRegistryTests(unittest.TestCase):
     def setUp(self):
         self.data = {
-            'schemaVersion': 1,
+            'schemaVersion': 2,
             'apps': [
                 {
                     'appId': 'portal',
@@ -26,6 +26,16 @@ class AppRegistryTests(unittest.TestCase):
                     'available': True,
                     'content': False,
                     'skipGrounds': True,
+                    'base': 'root',
+                    'entryRoute': '/',
+                    'commands': {'build': 'build:portal', 'generate': 'gen:public'},
+                    'partRegistry': {},
+                    'representativeRoutes': [],
+                    'offlineOutput': None,
+                    'browserChecks': {'homeSelector': '.portal-home', 'representativeSelector': 'h1'},
+                    'learningPolicy': {'enabled': False},
+                    'examples': [],
+                    'releaseStatus': 'local',
                 },
                 {
                     'appId': 'demo',
@@ -38,6 +48,18 @@ class AppRegistryTests(unittest.TestCase):
                     'available': True,
                     'content': True,
                     'skipGrounds': True,
+                    'base': 'slug',
+                    'entryRoute': '/basics/intro',
+                    'commands': {'build': 'build:demo', 'generate': 'gen'},
+                    'partRegistry': {'1': '第一篇'},
+                    'representativeRoutes': [
+                        {'path': '/basics/intro', 'label': 'intro'}
+                    ],
+                    'offlineOutput': 'demo.html',
+                    'browserChecks': {'homeSelector': 'h1', 'representativeSelector': 'h1'},
+                    'learningPolicy': {'enabled': True, 'storageKey': 'lubook.v1.demo.learning'},
+                    'examples': [],
+                    'releaseStatus': 'local',
                 },
             ],
         }
@@ -54,6 +76,40 @@ class AppRegistryTests(unittest.TestCase):
             if entry['content']:
                 (docs_dir / 'SUMMARY.md').write_text('# Demo\n', encoding='utf-8')
         return root
+
+
+    def test_contract_fields_are_normalized(self):
+        root = self.make_repo()
+        entries = validate_registry(self.data, repo_root=str(root))
+        demo = next(entry for entry in entries if entry['slug'] == 'demo')
+        self.assertEqual(demo['commands']['build'], 'build:demo')
+        self.assertEqual(demo['representativeRoutes'][0]['path'], '/basics/intro')
+        self.assertEqual(demo['offlineOutput'], 'demo.html')
+
+    def test_missing_contract_field_is_rejected(self):
+        data = copy.deepcopy(self.data)
+        del data['apps'][1]['representativeRoutes']
+        with self.assertRaisesRegex(ValueError, 'missing fields.*representativeRoutes'):
+            validate_registry(data)
+
+    def test_invalid_route_is_rejected(self):
+        data = copy.deepcopy(self.data)
+        data['apps'][1]['representativeRoutes'][0]['path'] = '../escape'
+        with self.assertRaisesRegex(ValueError, 'route.*must start with /'):
+            validate_registry(data)
+
+    def test_content_app_requires_offline_output_and_learning_storage(self):
+        data = copy.deepcopy(self.data)
+        data['apps'][1]['offlineOutput'] = None
+        data['apps'][1]['learningPolicy'] = {'enabled': True}
+        with self.assertRaisesRegex(ValueError, 'offlineOutput'):
+            validate_registry(data)
+
+    def test_portal_cannot_expose_content_contract(self):
+        data = copy.deepcopy(self.data)
+        data['apps'][0]['learningPolicy'] = {'enabled': True, 'storageKey': 'bad'}
+        with self.assertRaisesRegex(ValueError, 'portal learningPolicy'):
+            validate_registry(data)
 
     def test_repository_registry_is_valid(self):
         entries = load_app_registry()

@@ -16,7 +16,7 @@ import os, sys, subprocess, shutil
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from paths_util import REPO_ROOT, list_app_records, app_src, pnpm_cmd
+from paths_util import REPO_ROOT, list_app_records, app_src, pnpm_cmd, app_build_script
 
 
 def find_pnpm():
@@ -33,6 +33,13 @@ def main():
     app_records = list_app_records()
 
     env = dict(os.environ)
+    env_check = [sys.executable, os.path.join("packages", "tooling", "src", "check_environment.py"), "--root", REPO_ROOT]
+    if env.get("LUBOOK_STRICT_ENV") == "1":
+        env_check.append("--strict")
+    env_rc = run(env_check, REPO_ROOT, env)
+    if env_rc != 0:
+        print("环境契约失败")
+        sys.exit(env_rc)
     env['PYTHONUTF8'] = '1'
     env.setdefault('VP_BASE', '/')
 
@@ -46,7 +53,7 @@ def main():
 
         print('\n========== verify app=%s（内容 app=%s）==========' % (app, is_content))
 
-        rc = run(pnpm + ['run', 'build:' + app], REPO_ROOT, env)
+        rc = run(pnpm + ['run', app_build_script(record)], REPO_ROOT, env)
         if rc != 0:
             failures.append('%s:build' % app)
             continue

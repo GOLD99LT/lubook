@@ -21,11 +21,6 @@ const mimeTypes = {
   '.webp': 'image/webp',
   '.woff2': 'font/woff2'
 }
-const representativeRoutes = {
-  hardware: '/basics/voltage-current-power',
-  embedded: '/basics/embedded-overview',
-  'embedded-linux': '/basics/linux-overview'
-}
 
 function parseArgs(argv) {
   const args = { dir: '.bundle', base: '/' }
@@ -41,6 +36,10 @@ function parseArgs(argv) {
     }
   }
   return args
+}
+
+function appBase(base, app) {
+  return app.base === 'root' ? base : `${base}${app.slug}/`
 }
 
 function normalizeBase(value) {
@@ -159,18 +158,19 @@ async function main() {
     })
 
     for (const app of contentApps) {
-      const appBase = `${base}${app.slug}/`
-      await visit(browser, `${origin}${appBase}`, `${app.slug} home`, failures, {
-        selector: 'h1',
+      const appPath = appBase(base, app)
+      await visit(browser, `${origin}${appPath}`, `${app.slug} home`, failures, {
+        selector: (app.browserChecks || {}).homeSelector || 'h1',
         backHref: base,
         noOverflow: true
       })
-      const route = representativeRoutes[app.slug]
+      const checks = app.browserChecks || {}
+      const route = app.representativeRoutes?.[0]
       if (!route) throw new Error(`missing representative route for ${app.slug}`)
-      await visit(browser, `${origin}${appBase.replace(/\/$/, '')}${route}`, `${app.slug} representative`, failures, {
-        selector: 'h1',
-        formula: true,
-        image: true,
+      await visit(browser, `${origin}${appPath.replace(/\/$/, '')}${route.path}`, `${app.slug} representative (${route.label})`, failures, {
+        selector: checks.representativeSelector || 'h1',
+        formula: checks.requireFormula === true,
+        image: checks.requireImage === true,
         backHref: base,
         noOverflow: true
       })
