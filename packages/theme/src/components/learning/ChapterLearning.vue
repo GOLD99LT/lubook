@@ -3,7 +3,7 @@
 // 仅在内容页渲染（首页 index.md 不渲染）。
 // 持久化失败时不提示"已保存"：依据仓储 saveState 显示"未保存"，提供重试与导出兜底（ADR-0007 §5）。
 import { computed, onMounted, ref, watch } from 'vue'
-import { useData } from 'vitepress'
+import { useData, withBase } from 'vitepress'
 import { useLearning } from './store'
 import TaskPanel from './TaskPanel.vue'
 
@@ -31,6 +31,26 @@ const routeTasks = computed(() => learning.routes.flatMap((route) => route.nodes
   if (!node.chapterIds.includes(currentPath.value)) return []
   return node.tasks.map((task) => ({ task, node, route }))
 })))
+
+const routeContexts = computed(() => learning.routes.flatMap((route) => route.nodes
+  .filter((node) => node.chapterIds.includes(currentPath.value))
+  .map((node) => ({ route, node }))))
+
+function routeChapterLink(node: (typeof routeContexts.value)[number]['node']): string {
+  const id = node.chapterIds[0]
+  return id ? withBase(learning.catalog.linkById[id] ?? '#') : '#'
+}
+
+function prerequisiteNodes(route: (typeof routeContexts.value)[number]['route'], node: (typeof routeContexts.value)[number]['node']) {
+  return node.prerequisiteIds
+    .map((id) => route.nodes.find((candidate) => candidate.id === id))
+    .filter(Boolean)
+}
+
+function nextRouteNode(route: (typeof routeContexts.value)[number]['route'], node: (typeof routeContexts.value)[number]['node']) {
+  const index = route.nodes.findIndex((candidate) => candidate.id === node.id)
+  return index >= 0 ? route.nodes[index + 1] : undefined
+}
 
 // SPA 切章时刷新笔记内容
 watch(currentPath, (p) => {
@@ -158,7 +178,27 @@ function exportBackup() {
       ></textarea>
     </div>
 
-    <section v-if="routeTasks.length" class="hh-chapter-tasks">
+    <section v-if="mounted && routeContexts.length" class="hh-chapter-route-context">
+      <article v-for="context in routeContexts" :key="`${context.route.routeId}:${context.node.id}`" class="hh-chapter-route-card">
+        <div class="hh-chapter-route-kicker">工程路线 · {{ context.route.title }}</div>
+        <h3>{{ context.node.title }}</h3>
+        <ul class="hh-chapter-route-outcomes">
+          <li v-for="outcome in context.node.outcomes" :key="outcome">{{ outcome }}</li>
+        </ul>
+        <p v-if="prerequisiteNodes(context.route, context.node).length" class="hh-chapter-route-line">
+          前置节点
+          <span v-for="(prerequisite, index) in prerequisiteNodes(context.route, context.node)" :key="prerequisite.id">
+            <span v-if="index">、</span><a :href="routeChapterLink(prerequisite)">{{ prerequisite.title }}</a>
+          </span>
+        </p>
+        <p v-if="nextRouteNode(context.route, context.node)" class="hh-chapter-route-line">
+          下一步
+          <a :href="routeChapterLink(nextRouteNode(context.route, context.node))">{{ nextRouteNode(context.route, context.node).title }}</a>
+        </p>
+      </article>
+    </section>
+
+    <section v-if="mounted && routeTasks.length" class="hh-chapter-tasks">
       <div class="hh-chapter-tasks-head">
         <h3>本章任务</h3>
         <span>完成任务并记录证据摘要</span>
