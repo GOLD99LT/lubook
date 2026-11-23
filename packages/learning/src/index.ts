@@ -2,25 +2,47 @@
 // 按 appId 隔离（localStorage），支持一次性旧键迁移、导入导出（merge/replace）、未知章节 tombstone。
 // UI 只依赖本接口，不直接碰 localStorage；本版不引入 IndexedDB（见 ARCHITECTURE §5 / §14.3）。
 import { reactive } from 'vue'
+import {
+  READING_STATUSES,
+  TASK_STATUSES,
+  type EvidenceSummary,
+  type ReadingStatus,
+  type TaskRecord,
+  type TaskStateMap,
+  type TaskStatus,
+  type EvidenceLevel
+} from './contracts.ts'
 
-// ---- 契约类型（@lubook/theme 依赖同一接口，命名/字段不可改）----
+// ---- 契约类型（@lubook/theme 依赖同一接口，旧字段保持兼容）----
 
+export { READING_STATUSES, TASK_STATUSES }
+export type { EvidenceLevel, EvidenceSummary, ReadingStatus, TaskRecord, TaskStateMap, TaskStatus }
+
+/** 旧版 UI 使用的章节状态，保留用于兼容旧主题和旧导出。 */
 export type ChapterStatus = 'done' | 'learning'
 
 export interface ChapterRecord {
+  /** @deprecated 使用 readingStatus。 */
   status?: ChapterStatus
+  readingStatus?: ReadingStatus
   favorite?: boolean
   note?: { text: string; updatedAt: string }
+  tasks?: Record<string, TaskRecord>
 }
 
 export interface LearningExport {
+  /** schemaVersion=1 保留，新增字段可选，保证旧备份仍可导入。 */
   schemaVersion: 1
   appId: string
   contentRevision: string
   exportedAt: string
+  /** @deprecated 旧版章节状态，继续导出以兼容现有客户端。 */
   progress: Record<string, ChapterStatus>
+  /** 新版阅读状态，缺失时由 progress 迁移。 */
+  readingStatus?: Record<string, ReadingStatus>
   favorites: Record<string, boolean>
   notes: Record<string, { text: string; updatedAt: string }>
+  tasks?: TaskStateMap
 }
 
 export interface RepositoryStats {
@@ -62,6 +84,9 @@ export interface LearningRepository {
   getChapter(id: string): ChapterRecord
   setChapter(id: string, rec: ChapterRecord): PersistResult
   setStatus(id: string, status: ChapterStatus | null): PersistResult
+  setReadingStatus(id: string, status: ReadingStatus | null): PersistResult
+  getTask(id: string, taskId: string): TaskRecord | undefined
+  setTask(id: string, taskId: string, task: TaskRecord | null): PersistResult
   setFavorite(id: string, fav: boolean): PersistResult
   setNote(id: string, text: string): PersistResult
   stats(): RepositoryStats
@@ -120,8 +145,10 @@ interface PersistedShape {
   schemaVersion: 1
   appId: string
   progress: Record<string, ChapterStatus>
+  readingStatus?: Record<string, ReadingStatus>
   favorites: Record<string, boolean>
   notes: Record<string, { text: string; updatedAt: string }>
+  tasks?: TaskStateMap
 }
 
 interface OldShape {
@@ -257,6 +284,76 @@ function normalizeProgress(v: unknown): Record<string, ChapterStatus> {
   return out
 }
 
+function normalizeReadingStatus(v: unknown, progress: Record<string, ChapterStatus>): Record<string, ReadingStatus> {
+  const out: Record<string, ReadingStatus> = {}
+  if (v !== undefined && v !== null) {
+    if (typeof v !== 'object' || Array.isArray(v)) throw new TypeError('readingStatus 字段必须是对象')
+    for (const [id, value] of Object.entries(v as Record<string, unknown>)) {
+      if (!READING_STATUSES.includes(value as ReadingStatus)) throw new TypeError(`readingStatus[${id}] 状态无效`)
+      out[id] = value as ReadingStatus
+    }
+  }
+  for (const [id, status] of Object.entries(progress)) {
+    if (!out[id]) out[id] = status === 'done' ? 'read' : 'attempted'
+  }
+  return out
+}
+
+function normalizeTaskRecord(value: unknown, name: string): TaskRecord {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new TypeError(`${name} 格式错误`)
+  const raw = value as Record<string, unknown>
+  const status = raw.status === undefined ? undefined : raw.status
+  if (status !== undefined && !TASK_STATUSES.includes(status as TaskStatus)) throw new TypeError(`${name}.status 无效`)
+  const attempts = raw.attempts === undefined ? 0 : raw.attempts
+  if (!Number.isInteger(attempts) || (attempts as number) < 0) throw new TypeError(`${name}.attempts 必须是非负整数`)
+  const out: TaskRecord = { attempts: attempts as number }
+  if (status !== undefined) out.status = status as TaskStatus
+  for (const key of ['verifiedAt', 'evidenceRef', 'reviewDue'] as const) {
+    if (raw[key] !== undefined) {
+      if (typeof raw[key] !== 'string' || !(raw[key] as string).trim()) throw new TypeError(`${name}.${key} 必须为非空字符串`)
+      out[key] = raw[key] as string
+    }
+  }
+  if (raw.evidence !== undefined) {
+    if (!raw.evidence || typeof raw.evidence !== 'object' || Array.isArray(raw.evidence)) throw new TypeError(`${name}.evidence 格式错误`)
+    const evidence = raw.evidence as Record<string, unknown>
+    const normalized: EvidenceSummary = {}
+    if (evidence.level !== undefined) {
+      if (!['static', 'build', 'emulation', 'hardware'].includes(evidence.level as string)) throw new TypeError(`${name}.evidence.level 无效`)
+      normalized.level = evidence.level as EvidenceLevel
+    }
+    for (const key of ['command', 'environment', 'createdAt', 'sourceRevision'] as const) {
+      if (evidence[key] !== undefined) {
+        if (typeof evidence[key] !== 'string') throw new TypeError(`${name}.evidence.${key} 必须为 string`)
+        normalized[key] = evidence[key] as string
+      }
+    }
+    for (const key of ['expected', 'observed', 'artifacts'] as const) {
+      if (evidence[key] !== undefined) {
+        if (!Array.isArray(evidence[key]) || (evidence[key] as unknown[]).some((item) => typeof item !== 'string')) throw new TypeError(`${name}.evidence.${key} 必须为 string[]`)
+        normalized[key] = [...(evidence[key] as string[])]
+      }
+    }
+    out.evidence = normalized
+  }
+  if (out.status === 'verified' && !out.verifiedAt) throw new TypeError(`${name}.verifiedAt is required for verified task`)
+  return out
+}
+
+function normalizeTasks(v: unknown): TaskStateMap {
+  if (v == null) return {}
+  if (typeof v !== 'object' || Array.isArray(v)) throw new TypeError('tasks 字段必须是对象')
+  const out: TaskStateMap = {}
+  for (const [chapterId, rawTasks] of Object.entries(v as Record<string, unknown>)) {
+    if (!rawTasks || typeof rawTasks !== 'object' || Array.isArray(rawTasks)) throw new TypeError(`tasks[${chapterId}] 格式错误`)
+    out[chapterId] = {}
+    for (const [taskId, rawTask] of Object.entries(rawTasks as Record<string, unknown>)) {
+      out[chapterId][taskId] = normalizeTaskRecord(rawTask, `tasks[${chapterId}][${taskId}]`)
+    }
+  }
+  return out
+}
+
 function normalizeFavorites(v: unknown): Record<string, boolean> {
   if (v == null) return {}
   if (typeof v !== 'object' || Array.isArray(v)) throw new TypeError('favorites 字段必须是对象')
@@ -300,8 +397,10 @@ export function createLearningRepository(opts: CreateLearningRepositoryOptions):
 
   const state = reactive({
     progress: {} as Record<string, ChapterStatus>,
+    readingStatus: {} as Record<string, ReadingStatus>,
     favorites: {} as Record<string, boolean>,
-    notes: {} as Record<string, { text: string; updatedAt: string }>
+    notes: {} as Record<string, { text: string; updatedAt: string }>,
+    tasks: {} as TaskStateMap
   })
 
   // 已知章节集合：由 catalog 注入（ADR-0007 §3），不随存储历史播种、不随 UI 访问扩张。
@@ -351,8 +450,10 @@ export function createLearningRepository(opts: CreateLearningRepositoryOptions):
         schemaVersion: SCHEMA_VERSION,
         appId,
         progress: state.progress,
+        readingStatus: state.readingStatus,
         favorites: state.favorites,
-        notes: state.notes
+        notes: state.notes,
+        tasks: state.tasks
       }
       storage.setItem(newKey, JSON.stringify(payload))
       saveState.ok = true
@@ -375,10 +476,15 @@ export function createLearningRepository(opts: CreateLearningRepositoryOptions):
   /** 按 knownIds 过滤归一化形态：未知 id 一律不落库（tombstone，ADR-0007 §1/§2/§3）。 */
   function filterKnown(n: Normalized): Normalized {
     const progress: Normalized['progress'] = {}
+    const readingStatus: Normalized['readingStatus'] = {}
     const favorites: Normalized['favorites'] = {}
     const notes: Normalized['notes'] = {}
+    const tasks: Normalized['tasks'] = {}
     for (const [id, v] of Object.entries(n.progress)) {
       if (knownIds.has(id)) progress[id] = v
+    }
+    for (const [id, v] of Object.entries(n.readingStatus)) {
+      if (knownIds.has(id)) readingStatus[id] = v
     }
     for (const [id, v] of Object.entries(n.favorites)) {
       if (knownIds.has(id)) favorites[id] = v
@@ -386,7 +492,10 @@ export function createLearningRepository(opts: CreateLearningRepositoryOptions):
     for (const [id, n2] of Object.entries(n.notes)) {
       if (knownIds.has(id)) notes[id] = { ...n2 }
     }
-    return { progress, favorites, notes }
+    for (const [chapterId, chapterTasks] of Object.entries(n.tasks)) {
+      if (knownIds.has(chapterId)) tasks[chapterId] = { ...chapterTasks }
+    }
+    return { progress, readingStatus, favorites, notes, tasks }
   }
 
   // ---- 启动：加载新键；不存在则合并迁移显式声明的旧键（保留旧键）----
@@ -396,14 +505,19 @@ export function createLearningRepository(opts: CreateLearningRepositoryOptions):
       if (rawNew) {
         const parsed = safeParse(rawNew) as PersistedShape | null
         if (parsed && parsed.schemaVersion === SCHEMA_VERSION && parsed.appId === appId) {
+          const progress = normalizeProgress(parsed.progress)
           const loaded = filterKnown({
-            progress: normalizeProgress(parsed.progress),
+            progress,
+            readingStatus: normalizeReadingStatus(parsed.readingStatus, progress),
             favorites: normalizeFavorites(parsed.favorites),
-            notes: normalizeNotes(parsed.notes)
+            notes: normalizeNotes(parsed.notes),
+            tasks: normalizeTasks(parsed.tasks)
           })
           state.progress = loaded.progress
+          state.readingStatus = loaded.readingStatus
           state.favorites = loaded.favorites
           state.notes = loaded.notes
+          state.tasks = loaded.tasks
           return
         }
         warn('新格式数据缺失或损坏，按空数据启动', parsed)
@@ -426,8 +540,10 @@ export function createLearningRepository(opts: CreateLearningRepositoryOptions):
       if (sources.length) {
         const merged = filterKnown(mergeSources(sources))
         state.progress = merged.progress
+        state.readingStatus = merged.readingStatus
         state.favorites = merged.favorites
         state.notes = merged.notes
+        state.tasks = merged.tasks
         persist() // 写新键；所有旧键保留
       }
     } catch (e) {
@@ -440,8 +556,10 @@ export function createLearningRepository(opts: CreateLearningRepositoryOptions):
   /** 归一化中间形态（notes 均为 {text,updatedAt}）。 */
   interface Normalized {
     progress: Record<string, ChapterStatus>
+    readingStatus: Record<string, ReadingStatus>
     favorites: Record<string, boolean>
     notes: Record<string, { text: string; updatedAt: string }>
+    tasks: TaskStateMap
   }
 
   /** 读取一个旧键，自动识别 OldShape（version）/ PersistedShape（schemaVersion）。 */
@@ -455,8 +573,10 @@ export function createLearningRepository(opts: CreateLearningRepositoryOptions):
       try {
         return {
           progress: normalizeProgress(o.progress),
+          readingStatus: normalizeReadingStatus(o.readingStatus, normalizeProgress(o.progress)),
           favorites: normalizeFavorites(o.favorites),
-          notes: normalizeNotes(o.notes)
+          notes: normalizeNotes(o.notes),
+          tasks: normalizeTasks(o.tasks)
         }
       } catch (e) {
         warn('旧 app 键数据损坏，已跳过', e)
@@ -474,8 +594,10 @@ export function createLearningRepository(opts: CreateLearningRepositoryOptions):
       try {
         return {
           progress: normalizeProgress(old.progress),
+          readingStatus: normalizeReadingStatus(undefined, normalizeProgress(old.progress)),
           favorites: normalizeFavorites(old.favorites),
-          notes
+          notes,
+          tasks: {}
         }
       } catch (e) {
         warn('旧全局键数据损坏，已跳过', e)
@@ -488,17 +610,23 @@ export function createLearningRepository(opts: CreateLearningRepositoryOptions):
   /** 合并多个归一化来源（从旧到新）：后者覆盖前者 progress/favorites；notes 取 updatedAt 最新。 */
   function mergeSources(sources: Normalized[]): Normalized {
     const progress: Record<string, ChapterStatus> = {}
+    const readingStatus: Record<string, ReadingStatus> = {}
     const favorites: Record<string, boolean> = {}
     const notes: Record<string, { text: string; updatedAt: string }> = {}
+    const tasks: TaskStateMap = {}
     for (const s of sources) {
       for (const [id, v] of Object.entries(s.progress)) progress[id] = v
+      for (const [id, v] of Object.entries(s.readingStatus)) readingStatus[id] = v
+      for (const [chapterId, chapterTasks] of Object.entries(s.tasks)) {
+        tasks[chapterId] = { ...(tasks[chapterId] ?? {}), ...chapterTasks }
+      }
       for (const [id, v] of Object.entries(s.favorites)) favorites[id] = v
       for (const [id, n] of Object.entries(s.notes)) {
         const prev = notes[id]
         if (!prev || n.updatedAt >= prev.updatedAt) notes[id] = { ...n }
       }
     }
-    return { progress, favorites, notes }
+    return { progress, readingStatus, favorites, notes, tasks }
   }
 
   // ---- 仓储方法 ----
@@ -506,14 +634,20 @@ export function createLearningRepository(opts: CreateLearningRepositoryOptions):
   function getChapter(id: string): ChapterRecord {
     const rec: ChapterRecord = {}
     if (id in state.progress) rec.status = state.progress[id]
+    if (id in state.readingStatus) rec.readingStatus = state.readingStatus[id]
     if (state.favorites[id]) rec.favorite = true
     if (state.notes[id]) rec.note = { ...state.notes[id] }
+    if (state.tasks[id]) rec.tasks = { ...state.tasks[id] }
     return rec
   }
 
   function setChapter(id: string, rec: ChapterRecord): PersistResult {
     if (rec.status === undefined) delete state.progress[id]
     else state.progress[id] = rec.status
+    if (rec.readingStatus === undefined) delete state.readingStatus[id]
+    else state.readingStatus[id] = rec.readingStatus
+    if (rec.tasks === undefined) delete state.tasks[id]
+    else state.tasks[id] = { ...rec.tasks }
     if (rec.favorite === undefined) delete state.favorites[id]
     else if (rec.favorite) state.favorites[id] = true
     else delete state.favorites[id]
@@ -523,8 +657,40 @@ export function createLearningRepository(opts: CreateLearningRepositoryOptions):
   }
 
   function setStatus(id: string, status: ChapterStatus | null): PersistResult {
-    if (status === null) delete state.progress[id]
-    else state.progress[id] = status
+    if (status === null) {
+      delete state.progress[id]
+      delete state.readingStatus[id]
+    } else {
+      state.progress[id] = status
+      state.readingStatus[id] = status === 'done' ? 'read' : 'attempted'
+    }
+    return persist()
+  }
+
+  function setReadingStatus(id: string, status: ReadingStatus | null): PersistResult {
+    if (status === null) delete state.readingStatus[id]
+    else state.readingStatus[id] = status
+    if (status === 'read' || status === 'verified') state.progress[id] = 'done'
+    if (status === 'attempted' || status === 'needs-review') state.progress[id] = 'learning'
+    return persist()
+  }
+
+  function getTask(id: string, taskId: string): TaskRecord | undefined {
+    const record = state.tasks[id]?.[taskId]
+    return record ? { ...record, evidence: record.evidence ? { ...record.evidence } : undefined } : undefined
+  }
+
+  function setTask(id: string, taskId: string, task: TaskRecord | null): PersistResult {
+    if (!task) {
+      if (state.tasks[id]) delete state.tasks[id][taskId]
+      return persist()
+    }
+    const normalized = normalizeTaskRecord(task, `tasks[${id}][${taskId}]`)
+    if (!state.tasks[id]) state.tasks[id] = {}
+    state.tasks[id][taskId] = normalized
+    if (normalized.status === 'verified') state.readingStatus[id] = 'verified'
+    else if (normalized.status === 'needs-review') state.readingStatus[id] = 'needs-review'
+    else if (normalized.status === 'attempted') state.readingStatus[id] = 'attempted'
     return persist()
   }
 
@@ -570,8 +736,10 @@ export function createLearningRepository(opts: CreateLearningRepositoryOptions):
       contentRevision: contentRevision ?? defaultRevision,
       exportedAt: new Date().toISOString(),
       progress: { ...state.progress },
+      readingStatus: { ...state.readingStatus },
       favorites: { ...state.favorites },
-      notes
+      notes,
+      tasks: JSON.parse(JSON.stringify(state.tasks))
     }
   }
 
@@ -596,12 +764,16 @@ export function createLearningRepository(opts: CreateLearningRepositoryOptions):
     }
 
     let progress: Record<string, ChapterStatus>
+    let readingStatus: Record<string, ReadingStatus>
     let favorites: Record<string, boolean>
     let notes: Record<string, { text: string; updatedAt: string }>
+    let tasks: TaskStateMap
     try {
       progress = normalizeProgress(p.progress)
+      readingStatus = normalizeReadingStatus(p.readingStatus, progress)
       favorites = normalizeFavorites(p.favorites)
       notes = normalizeNotes(p.notes)
+      tasks = normalizeTasks(p.tasks)
     } catch (e) {
       return { ok: false, message: `导入失败：${(e as Error).message}` }
     }
@@ -622,18 +794,25 @@ export function createLearningRepository(opts: CreateLearningRepositoryOptions):
     const tombset = new Set<string>()
     const ids = new Set<string>([
       ...Object.keys(progress),
+      ...Object.keys(readingStatus),
       ...Object.keys(favorites),
-      ...Object.keys(notes)
+      ...Object.keys(notes),
+      ...Object.keys(tasks)
     ])
     for (const id of ids) if (!knownIds.has(id)) tombset.add(id)
 
     if (mode === 'replace') {
       state.progress = {}
+      state.readingStatus = {}
       state.favorites = {}
       state.notes = {}
+      state.tasks = {}
     }
     for (const [id, s] of Object.entries(progress)) {
       if (knownIds.has(id)) state.progress[id] = s
+    }
+    for (const [id, s] of Object.entries(readingStatus)) {
+      if (knownIds.has(id)) state.readingStatus[id] = s
     }
     for (const [id, f] of Object.entries(favorites)) {
       if (!knownIds.has(id)) continue
@@ -642,6 +821,9 @@ export function createLearningRepository(opts: CreateLearningRepositoryOptions):
     }
     for (const [id, n] of Object.entries(notes)) {
       if (knownIds.has(id)) state.notes[id] = { text: n.text, updatedAt: n.updatedAt }
+    }
+    for (const [chapterId, chapterTasks] of Object.entries(tasks)) {
+      if (knownIds.has(chapterId)) state.tasks[chapterId] = { ...chapterTasks }
     }
 
     // 只有持久化成功才返回 ok:true；失败时内存状态已保留（会话内不丢），返回失败结果供 UI 提示。
@@ -673,8 +855,10 @@ export function createLearningRepository(opts: CreateLearningRepositoryOptions):
 
   function clearAll(): PersistResult {
     state.progress = {}
+    state.readingStatus = {}
     state.favorites = {}
     state.notes = {}
+    state.tasks = {}
     return persist()
   }
 
@@ -689,8 +873,10 @@ export function createLearningRepository(opts: CreateLearningRepositoryOptions):
       warn('删除损坏的本地数据失败', e)
     }
     state.progress = {}
+    state.readingStatus = {}
     state.favorites = {}
     state.notes = {}
+    state.tasks = {}
     bootFailed = false
     saveState.bootFailed = false
     saveState.error = null
@@ -704,6 +890,9 @@ export function createLearningRepository(opts: CreateLearningRepositoryOptions):
     getChapter,
     setChapter,
     setStatus,
+    setReadingStatus,
+    getTask,
+    setTask,
     setFavorite,
     setNote,
     stats,

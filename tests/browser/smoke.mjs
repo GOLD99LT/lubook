@@ -22,14 +22,25 @@ const mimeTypes = {
   '.woff2': 'font/woff2'
 }
 
+export function validateLearningFixture(value) {
+  if (!value || value.schemaVersion !== 1 || typeof value.appId !== 'string') {
+    throw new Error('learning fixture must contain schemaVersion=1 and appId')
+  }
+  if (!value.progress || !value.favorites || !value.notes) {
+    throw new Error('learning fixture must contain progress, favorites and notes')
+  }
+  return value
+}
+
 function parseArgs(argv) {
-  const args = { dir: '.bundle', base: '/' }
+  const args = { dir: '.bundle', base: '/', learningFixture: null }
   for (let index = 0; index < argv.length; index += 1) {
     const value = argv[index]
     if (value === '--dir') args.dir = argv[++index]
     else if (value === '--base') args.base = argv[++index]
+    else if (value === '--learning-fixture') args.learningFixture = argv[++index]
     else if (value === '--help') {
-      console.log('Usage: node tests/browser/smoke.mjs [--dir .bundle] [--base /]')
+      console.log('Usage: node tests/browser/smoke.mjs [--dir .bundle] [--base /] [--learning-fixture fixture.json]')
       process.exit(0)
     } else {
       throw new Error(`Unknown argument: ${value}`)
@@ -38,11 +49,11 @@ function parseArgs(argv) {
   return args
 }
 
-function appBase(base, app) {
+export function appBase(base, app) {
   return app.base === 'root' ? base : `${base}${app.slug}/`
 }
 
-function normalizeBase(value) {
+export function normalizeBase(value) {
   let base = value || '/'
   if (!base.startsWith('/')) base = `/${base}`
   if (!base.endsWith('/')) base += '/'
@@ -66,7 +77,7 @@ function resolveRequest(root, pathname, base) {
   return options.find((path) => existsSync(path) && statSync(path).isFile()) || null
 }
 
-function serve(root, base) {
+export function serve(root, base) {
   const server = createServer((request, response) => {
     const pathname = new URL(request.url, 'http://localhost').pathname
     const file = resolveRequest(root, pathname, base)
@@ -90,16 +101,23 @@ function assert(condition, message, failures) {
   if (!condition) failures.push(message)
 }
 
-async function visit(browser, url, label, failures, checks = {}) {
+async function visit(browser, url, label, failures, checks = {}, setupPage) {
   const page = await browser.newPage({ viewport: checks.viewport || { width: 1440, height: 1000 } })
   const consoleErrors = []
   const pageErrors = []
+  const requestFailures = []
+  const badResponses = []
   page.on('console', (message) => {
     if (message.type() === 'error') consoleErrors.push(message.text())
   })
   page.on('pageerror', (error) => pageErrors.push(error.message))
+  page.on('requestfailed', (request) => requestFailures.push(`${request.method()} ${request.url()} ${request.failure()?.errorText || 'request failed'}`))
+  page.on('response', (response) => {
+    if (response.status() >= 400) badResponses.push(`${response.status()} ${response.url()}`)
+  })
   let response
   try {
+    if (setupPage) await setupPage(page)
     response = await page.goto(url, { waitUntil: 'networkidle' })
     await page.waitForTimeout(250)
     const status = response?.status() || 0
@@ -112,15 +130,32 @@ async function visit(browser, url, label, failures, checks = {}) {
       const formulaCount = await page.locator('.katex').count()
       assert(formulaCount > 0, `${label}: no rendered KaTeX formula`, failures)
     }
+    const katexErrors = await page.locator('.katex-error').count()
+    assert(katexErrors === 0, `${label}: ${katexErrors} KaTeX rendering errors`, failures)
     if (checks.image) {
-      const loadedImages = await page.locator('img').evaluateAll((images) =>
-        images.filter((image) => image.complete && image.naturalWidth > 0).length
-      )
-      assert(loadedImages > 0, `${label}: no loaded image`, failures)
+      const images = await page.locator('img').evaluateAll((items) => items.map((image) => ({
+        complete: image.complete,
+        width: image.naturalWidth,
+        src: image.currentSrc || image.src
+      })))
+      assert(images.length > 0 && images.every((image) => image.complete && image.width > 0),
+        `${label}: one or more images failed to load`, failures)
     }
     if (checks.backHref) {
       const href = await page.locator('a.back-to-portal').first().getAttribute('href')
       assert(href === checks.backHref, `${label}: back link ${href} != ${checks.backHref}`, failures)
+    }
+    if (checks.learning) {
+      assert(await page.locator('.hh-learning-chapter').count() > 0,
+        `${label}: missing chapter learning controls`, failures)
+      assert(await page.locator('.hh-ls-btn.active').filter({ hasText: '已学' }).count() > 0,
+        `${label}: learning fixture did not restore done status`, failures)
+    }
+    if (checks.homeProgress) {
+      assert(await page.locator('.hh-home-panel').count() > 0,
+        `${label}: missing home learning panel`, failures)
+      assert((await page.locator('.hh-home-panel').innerText()).includes('已学 1'),
+        `${label}: learning fixture progress not visible`, failures)
     }
     if (checks.noOverflow) {
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
@@ -131,13 +166,27 @@ async function visit(browser, url, label, failures, checks = {}) {
   }
   for (const error of consoleErrors) failures.push(`${label}: console.error ${error}`)
   for (const error of pageErrors) failures.push(`${label}: pageerror ${error}`)
+  for (const error of requestFailures) failures.push(`${label}: requestfailed ${error}`)
+  for (const error of badResponses) failures.push(`${label}: response ${error}`)
   await page.close()
+}
+
+async function clickAndAssert(page, selector, expectedUrlPart, label, failures) {
+  try {
+    await page.locator(selector).first().click()
+    await page.waitForLoadState('networkidle')
+    assert(page.url().includes(expectedUrlPart), `${label}: URL ${page.url()} misses ${expectedUrlPart}`, failures)
+    assert(!(await page.locator('body').innerText()).includes('PAGE NOT FOUND'), `${label}: arrived at 404 page`, failures)
+  } catch (error) {
+    failures.push(`${label}: ${error.message}`)
+  }
 }
 
 async function main() {
   const args = parseArgs(process.argv.slice(2))
   const root = resolve(repoRoot, args.dir)
   const base = normalizeBase(args.base)
+  const fixture = args.learningFixture ? validateLearningFixture(JSON.parse(readFileSync(resolve(repoRoot, args.learningFixture), 'utf8'))) : null
   if (!existsSync(root)) throw new Error(`bundle directory does not exist: ${root}`)
 
   const registry = JSON.parse(readFileSync(join(repoRoot, 'apps', 'registry.json'), 'utf8'))
@@ -150,6 +199,10 @@ async function main() {
     await visit(browser, portalUrl, 'portal desktop', failures, {
       selector: '.portal-home',
       noOverflow: true
+    }, async (page) => {
+      if (fixture) await page.addInitScript((data) => {
+        localStorage.setItem('lubook.v1.hardware.learning', JSON.stringify(data))
+      }, fixture)
     })
     await visit(browser, portalUrl, 'portal mobile', failures, {
       selector: '.portal-home',
@@ -159,21 +212,39 @@ async function main() {
 
     for (const app of contentApps) {
       const appPath = appBase(base, app)
-      await visit(browser, `${origin}${appPath}`, `${app.slug} home`, failures, {
-        selector: (app.browserChecks || {}).homeSelector || 'h1',
-        backHref: base,
-        noOverflow: true
-      })
       const checks = app.browserChecks || {}
       const route = app.representativeRoutes?.[0]
       if (!route) throw new Error(`missing representative route for ${app.slug}`)
+      const installFixture = fixture && app.slug === fixture.appId
+        ? async (page) => page.addInitScript((data) => {
+            localStorage.setItem(`lubook.v1.${data.appId}.learning`, JSON.stringify(data))
+          }, fixture)
+        : undefined
+      await visit(browser, `${origin}${appPath}`, `${app.slug} home`, failures, {
+        selector: checks.homeSelector || 'h1',
+        backHref: base,
+        homeProgress: Boolean(installFixture),
+        noOverflow: true,
+        viewport: { width: 1440, height: 1000 }
+      }, installFixture)
       await visit(browser, `${origin}${appPath.replace(/\/$/, '')}${route.path}`, `${app.slug} representative (${route.label})`, failures, {
         selector: checks.representativeSelector || 'h1',
         formula: checks.requireFormula === true,
         image: checks.requireImage === true,
         backHref: base,
-        noOverflow: true
-      })
+        learning: Boolean(installFixture),
+        noOverflow: true,
+        viewport: { width: 390, height: 844 }
+      }, installFixture)
+
+      const navigationPage = await browser.newPage({ viewport: { width: 390, height: 844 } })
+      try {
+        await navigationPage.goto(portalUrl, { waitUntil: 'networkidle' })
+        await clickAndAssert(navigationPage, `a.card[href*="/${app.slug}/"]`, `/${app.slug}/`, `${app.slug} portal click`, failures)
+        await clickAndAssert(navigationPage, 'a.back-to-portal', base, `${app.slug} back click`, failures)
+      } finally {
+        await navigationPage.close()
+      }
     }
   } finally {
     await browser.close()
@@ -189,7 +260,9 @@ async function main() {
   }
 }
 
-main().catch((error) => {
-  console.error(error.stack || error.message)
-  process.exitCode = 1
-})
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().catch((error) => {
+    console.error(error.stack || error.message)
+    process.exitCode = 1
+  })
+}
