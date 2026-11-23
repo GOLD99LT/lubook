@@ -3,9 +3,9 @@
 > 这是项目唯一的“现在到哪了”入口。历史状态保存在 [`docs/history/`](docs/history/)。本文件记录代码基线、可复现验证结果、已知限制和下一步工作。章节数量、字数和 SVG 数量只能作为规模指标，不能单独作为完成判据。
 
 - 最后更新：2026-11-24
-- 代码基线：`05536631ae0d81dfa4ba94c1d1feabfc55c23752`（与 `origin/main` 一致）
+- 代码基线：`e1a593ad145f861748fb4dba6692b3d0f0da52d8`（第一版三阶段重构本地基线）
 - 当前工作分支：`codex/lubook-baseline-and-contracts`
-- 本次基线验证：`corepack pnpm verify:all` 退出 0
+- 本次基线验证：`corepack pnpm verify:all`、`corepack pnpm bundle:pages`、`corepack pnpm release:verify` 和带 fixture 的 `test:browser` 均通过
 - 验证环境：Node 24、pnpm 12.11.2、Python 3.14；CI 目标为 Node 22、Python 3.11+
 
 ## 1. 四个 app 的交付状态
