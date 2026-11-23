@@ -5,7 +5,11 @@
   "type": "module",
   "description": "manifest/路由快照/校验（Node/TS，单一内容清单；P1 接管 P0 tools/freeze_manifest.py）",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./learning-routes": {
+      "types": "./src/learning-routes.ts",
+      "import": "./src/learning-routes.ts"
+    }
   },
   "types": "./src/index.ts",
   "bin": {

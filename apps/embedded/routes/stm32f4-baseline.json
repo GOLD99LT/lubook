@@ -1,0 +1,93 @@
+{
+  "schemaVersion": 1,
+  "routeId": "stm32f4-baseline",
+  "appId": "embedded",
+  "title": "从复位到可调试 GPIO 固件",
+  "description": "沿着一个 STM32F407 裸机样例，理解复位、内存初始化、链接布局、GPIO 和调试证据。",
+  "audience": "有 C 语言基础，第一次做 Cortex-M 裸机开发的学习者",
+  "version": "1.0.0",
+  "nodes": [
+    {
+      "id": "startup",
+      "title": "复位、向量表与启动文件",
+      "kind": "concept",
+      "chapterIds": ["basics/startup-boot.md"],
+      "prerequisiteIds": [],
+      "outcomes": ["能解释复位时 MSP 和 PC 如何从向量表装载", "能定位 Reset_Handler、.data 搬运和 .bss 清零代码"],
+      "estimatedMinutes": 45,
+      "tasks": [{
+        "id": "startup-static-check",
+        "title": "检查启动文件结构",
+        "kind": "guided-lab",
+        "outcomes": ["能从启动汇编中找到向量表和初始化边界"],
+        "evidence": [{
+          "id": "startup-static",
+          "level": "static",
+          "description": "检查 STM32F407 向量表数量、Reset_Handler 和初始化符号。",
+          "command": "python examples/embedded/stm32f4-blinky/ci/static_check.py",
+          "expectedArtifacts": ["static-report.txt"]
+        }]
+      }]
+    },
+    {
+      "id": "memory-layout",
+      "title": "内存映射与链接布局",
+      "kind": "guided-lab",
+      "chapterIds": ["basics/memory-registers.md", "basics/linker-script.md"],
+      "prerequisiteIds": ["startup"],
+      "outcomes": ["能把 Flash、主 SRAM、.data 和 .bss 对应到链接脚本", "能解释 VMA、LMA 与启动拷贝的关系"],
+      "estimatedMinutes": 60,
+      "tasks": [{
+        "id": "memory-static-check",
+        "title": "核对 STM32F407 内存边界",
+        "kind": "guided-lab",
+        "outcomes": ["能确认链接区域和启动符号一致"],
+        "evidence": [{
+          "id": "memory-static",
+          "level": "static",
+          "description": "检查链接脚本中的 Flash、主 SRAM 和 .data/.bss 区域。",
+          "command": "python examples/embedded/stm32f4-blinky/ci/static_check.py",
+          "expectedArtifacts": ["static-report.txt"]
+        }]
+      }]
+    },
+    {
+      "id": "gpio-build",
+      "title": "从寄存器写入到 GPIO 输出",
+      "kind": "project",
+      "chapterIds": ["mcu/gpio.md"],
+      "prerequisiteIds": ["memory-layout"],
+      "outcomes": ["能构建一个不依赖 HAL 的 STM32F407 GPIO 固件", "能说明 PD12 是如何从寄存器配置变成可观察输出的"],
+      "estimatedMinutes": 90,
+      "exampleId": "embedded/stm32f4-blinky",
+      "tasks": [{
+        "id": "gpio-build",
+        "title": "构建 STM32F4 GPIO 样例",
+        "kind": "project",
+        "outcomes": ["能生成 ELF、map、bin 和 size 报告"],
+        "evidence": [
+          {"id": "gpio-static", "level": "static", "description": "在缺少工具链时验证工程结构、寄存器地址和链接区域。", "command": "python examples/embedded/stm32f4-blinky/ci/static_check.py", "expectedArtifacts": ["static-report.txt"]},
+          {"id": "gpio-build", "level": "build", "description": "使用 Arm GNU Toolchain 和 CMake 生成可烧写产物。", "command": "examples/embedded/stm32f4-blinky/ci/build.ps1", "expectedArtifacts": ["build/stm32f4_blinky.elf", "build/stm32f4_blinky.map", "build/stm32f4_blinky.bin", "build/stm32f4_blinky.size.txt"]},
+          {"id": "gpio-hardware", "level": "hardware", "description": "在 STM32F4-DISCOVERY 兼容板上观察 PD12 LED 输出。", "expectedArtifacts": [], "expectedOutput": ["PD12 按固件配置产生可观察翻转"]}
+        ]
+      }]
+    },
+    {
+      "id": "debug-evidence",
+      "title": "工具链、调试与故障边界",
+      "kind": "project",
+      "chapterIds": ["basics/toolchain-debug.md"],
+      "prerequisiteIds": ["gpio-build"],
+      "outcomes": ["能区分 static、build 和 hardware 证据", "能用 ELF 和 map 文件解释一次构建结果"],
+      "estimatedMinutes": 60,
+      "exampleId": "embedded/stm32f4-blinky",
+      "tasks": [{
+        "id": "debug-evidence-record",
+        "title": "记录一次构建证据",
+        "kind": "guided-lab",
+        "outcomes": ["能记录工具链、命令、产物和未验证边界"],
+        "evidence": [{"id": "debug-build", "level": "build", "description": "记录真实构建输出或明确记录工具链缺失导致的 static-only 结果。", "command": "examples/embedded/stm32f4-blinky/ci/build.ps1", "expectedArtifacts": ["build/stm32f4_blinky.elf", "build/stm32f4_blinky.map"]}]
+      }]
+    }
+  ]
+}

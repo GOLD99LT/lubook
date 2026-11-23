@@ -139,3 +139,18 @@ export function validateLearningRoute(input: unknown): LearningRoute {
   route.nodes.forEach((node) => visit(node.id))
   return route
 }
+export function validateRouteReferences(
+  route: LearningRoute,
+  chapterIds: ReadonlySet<string>,
+  exampleIds: ReadonlySet<string>
+): void {
+  for (const node of route.nodes) {
+    for (const chapterId of node.chapterIds) {
+      if (!chapterIds.has(chapterId)) throw new Error(`chapter reference not found: ${chapterId}`)
+    }
+    if (node.exampleId && !exampleIds.has(node.exampleId)) {
+      throw new Error(`example reference not found: ${node.exampleId}`)
+    }
+  }
+}
+

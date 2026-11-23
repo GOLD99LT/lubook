@@ -127,7 +127,9 @@
         "enabled": true,
         "storageKey": "lubook.v1.embedded.learning"
       },
-      "examples": [],
+      "examples": [
+        "examples/embedded/stm32f4-blinky"
+      ],
       "releaseStatus": "local"
     },
     {

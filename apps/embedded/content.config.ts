@@ -3,6 +3,9 @@
 // 本文件不在运行时访问文件系统：catalog / contentRevision / totalChapters 来自
 // 预构建生成的静态模块（docs/.vitepress/catalog.generated.mjs）。
 import type { DefaultTheme } from 'vitepress'
+import route from './routes/stm32f4-baseline.json'
+import examplesRegistry from '../../examples/registry.json'
+import { validateLearningRoute, validateRouteReferences, type LearningRoute } from '@lubook/content-core/learning-routes'
 import { createLearningRepository } from '@lubook/learning'
 
 import { catalog, contentRevision, totalChapters } from './docs/.vitepress/catalog.generated.mjs'
@@ -33,6 +36,14 @@ export { catalog, contentRevision, totalChapters }
 
 // 学习数据按 appId 隔离（localStorage 键 lubook.v1.<appId>.learning）。
 // knownIds 必须由 catalog 注入，否则持久化记录会被当成"未知章节"丢弃。
+const validatedRoute = validateLearningRoute(route)
+validateRouteReferences(
+  validatedRoute,
+  new Set(catalog.entries.map((entry) => entry.id)),
+  new Set(examplesRegistry.examples.map((example) => example.exampleId))
+)
+export const LEARNING_ROUTES: LearningRoute[] = [validatedRoute]
+
 export const repository = createLearningRepository({
   appId: APP_ID,
   totalChapters,
