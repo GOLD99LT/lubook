@@ -26,6 +26,8 @@ jobs:
   # 门禁先行（F05）：同一 SHA 上先跑 Quality Gate，绿了才允许构建与部署。
   quality:
     uses: ./.github/workflows/quality.yml
+    with:
+      vp_base: /lubook/
 
   deploy:
     needs: quality
@@ -59,20 +61,11 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Build & assemble multi-app bundle (VP_BASE=/lubook/)
-        shell: bash
-        run: |
-          set +e
-          pnpm bundle:pages > /tmp/bundle.log 2>&1
-          rc=$?
-          tail -n 40 /tmp/bundle.log
-          if [ $rc -ne 0 ]; then
-            tail -n 25 /tmp/bundle.log \
-              | sed -e 's/%/%25/g' -e 's/\r//g' \
-              | tr '\n' ' ' > /tmp/msg.txt
-            echo "::error title=bundle:pages failed (rc=$rc)::$(cat /tmp/msg.txt)"
-          fi
-          exit $rc
+      - name: Download verified release bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: lubook-release-bundle
+          path: .bundle
 
       - name: Setup Pages
         uses: actions/configure-pages@v5

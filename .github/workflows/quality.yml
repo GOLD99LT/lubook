@@ -17,6 +17,12 @@ on:
   pull_request:
   workflow_dispatch:
   workflow_call:
+    inputs:
+      vp_base:
+        description: "Deployment base used for the reusable bundle artifact"
+        required: false
+        type: string
+        default: "/"
 
 concurrency:
   # 组名必须带上**调用方**（github.workflow 在可复用工作流里是顶层调用者）。
@@ -227,11 +233,23 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - name: Build Cloudflare bundle
-        run: pnpm bundle:cloudflare
+      - name: Build release bundle
+        env:
+          RELEASE_BASE: ${{ inputs.vp_base || '/' }}
+        run: python packages/tooling/src/build_pages_bundle.py --vp-base "$RELEASE_BASE"
 
       - name: Install Chromium
         run: pnpm exec playwright install --with-deps chromium
 
       - name: Browser smoke
-        run: pnpm test:browser --dir .bundle --base /
+        env:
+          RELEASE_BASE: ${{ inputs.vp_base || '/' }}
+        run: pnpm test:browser --dir .bundle --base "$RELEASE_BASE"
+
+      - name: Upload release bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: lubook-release-bundle
+          path: .bundle
+          if-no-files-found: error
+          retention-days: 14
