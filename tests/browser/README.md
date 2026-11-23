@@ -4,7 +4,7 @@
 
 检查项包括：
 
-- 页面 HTTP 状态、控制台错误、page error、requestfailed 和所有非 2xx 响应。
+- 页面 HTTP 状态、控制台错误、应用运行时警告、page error、requestfailed 和所有非 2xx 响应。
 - 门户卡片真实点击进入分册，分册真实点击返回门户。
 - 代表章节的标题、公式、KaTeX 错误、图片加载、学习控件和移动端横向溢出。
 - 可选学习数据 fixture，验证 localStorage 注入后首页进度和章节已学状态可见。
@@ -29,4 +29,4 @@ corepack pnpm test:browser --dir .bundle --base /lubook/
 corepack pnpm test:browser --dir .bundle --base / --learning-fixture tests/browser/fixtures/learning-roundtrip.json
 ```
 
-fixture 只用于浏览器验收，不修改 `@lubook/learning` 的仓储契约。CI 应在上传 release bundle 前执行默认 smoke，必要时单独执行 fixture smoke。
+fixture 只用于浏览器验收，不修改 `@lubook/learning` 的仓储契约。CI 应在上传 release bundle 前执行默认 smoke，必要时单独执行 fixture smoke。fixture smoke 当前会暴露学习运行时的 `readingStatus is not defined` 问题，导致首页进度和章节已学状态无法恢复，修复该运行时问题后再将 fixture smoke 设为必过门禁。

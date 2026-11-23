@@ -13,6 +13,8 @@ test('learning roundtrip fixture has the required import envelope', () => {
   const fixture = validateLearningFixture({
     schemaVersion: 1,
     appId: 'hardware',
+    readingStatus: {},
+    tasks: {},
     progress: { 'basics/voltage-current-power.md': 'done' },
     favorites: { 'basics/voltage-current-power.md': true },
     notes: { 'basics/voltage-current-power.md': { text: 'ok', updatedAt: '2026-11-24T00:00:00.000Z' } }

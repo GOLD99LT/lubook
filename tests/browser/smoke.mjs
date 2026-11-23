@@ -107,8 +107,10 @@ async function visit(browser, url, label, failures, checks = {}, setupPage) {
   const pageErrors = []
   const requestFailures = []
   const badResponses = []
+  const appWarnings = []
   page.on('console', (message) => {
     if (message.type() === 'error') consoleErrors.push(message.text())
+    if (message.type() === 'warning' && message.text().startsWith('[lubook/')) appWarnings.push(message.text())
   })
   page.on('pageerror', (error) => pageErrors.push(error.message))
   page.on('requestfailed', (request) => requestFailures.push(`${request.method()} ${request.url()} ${request.failure()?.errorText || 'request failed'}`))
@@ -117,8 +119,11 @@ async function visit(browser, url, label, failures, checks = {}, setupPage) {
   })
   let response
   try {
-    if (setupPage) await setupPage(page)
     response = await page.goto(url, { waitUntil: 'networkidle' })
+    if (setupPage) {
+      await setupPage(page)
+      response = await page.reload({ waitUntil: 'networkidle' })
+    }
     await page.waitForTimeout(250)
     const status = response?.status() || 0
     assert(status === 200, `${label}: HTTP ${status} at ${url}`, failures)
@@ -165,6 +170,7 @@ async function visit(browser, url, label, failures, checks = {}, setupPage) {
     failures.push(`${label}: ${error.message}`)
   }
   for (const error of consoleErrors) failures.push(`${label}: console.error ${error}`)
+  for (const warning of appWarnings) failures.push(`${label}: app warning ${warning}`)
   for (const error of pageErrors) failures.push(`${label}: pageerror ${error}`)
   for (const error of requestFailures) failures.push(`${label}: requestfailed ${error}`)
   for (const error of badResponses) failures.push(`${label}: response ${error}`)
@@ -199,10 +205,6 @@ async function main() {
     await visit(browser, portalUrl, 'portal desktop', failures, {
       selector: '.portal-home',
       noOverflow: true
-    }, async (page) => {
-      if (fixture) await page.addInitScript((data) => {
-        localStorage.setItem('lubook.v1.hardware.learning', JSON.stringify(data))
-      }, fixture)
     })
     await visit(browser, portalUrl, 'portal mobile', failures, {
       selector: '.portal-home',
@@ -216,7 +218,7 @@ async function main() {
       const route = app.representativeRoutes?.[0]
       if (!route) throw new Error(`missing representative route for ${app.slug}`)
       const installFixture = fixture && app.slug === fixture.appId
-        ? async (page) => page.addInitScript((data) => {
+        ? async (page) => page.evaluate((data) => {
             localStorage.setItem(`lubook.v1.${data.appId}.learning`, JSON.stringify(data))
           }, fixture)
         : undefined

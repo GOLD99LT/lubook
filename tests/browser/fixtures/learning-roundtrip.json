@@ -3,6 +3,8 @@
   "appId": "hardware",
   "contentRevision": "browser-smoke-fixture",
   "exportedAt": "2026-11-24T00:00:00.000Z",
+  "readingStatus": {},
+  "tasks": {},
   "progress": {
     "basics/voltage-current-power.md": "done"
   },
