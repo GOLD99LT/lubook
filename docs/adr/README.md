@@ -24,6 +24,7 @@
 | [ADR-0016](ADR-0016-app-registry.md) | 统一 app registry | Accepted |
 | [ADR-0017](ADR-0017-browser-smoke-acceptance.md) | 浏览器冒烟验收作为发布前质量门禁 | Accepted |
 | [ADR-0018](ADR-0018-learning-routes-and-evidence.md) | 学习路线与实践证据契约 | Accepted |
+| [ADR-0020](ADR-0020-stm32f4-reproducible-example.md) | STM32F4 可复现工程样例 | Accepted |
 
 ## 规则
 

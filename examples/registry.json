@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "examples": [
+    {
+      "exampleId": "embedded/stm32f4-blinky",
+      "appId": "embedded",
+      "title": "STM32F4 bare-metal GPIO blinky",
+      "rootDir": "examples/embedded/stm32f4-blinky",
+      "buildSystem": "cmake",
+      "toolchain": "arm-none-eabi",
+      "verificationLevels": ["static", "build", "hardware"],
+      "artifacts": ["elf", "map", "bin", "size"],
+      "entryFiles": ["CMakeLists.txt", "src/main.c", "src/startup_stm32f407xx.s", "linker/stm32f407.ld", "ci/build.ps1", "ci/build.sh", "ci/static_check.py"]
+    }
+  ]
+}
