@@ -27,6 +27,7 @@ export const VERSION = '0.1.0' as const
 export type { CatalogEntry, CatalogProvider } from './components/learning/catalog'
 export type { LearningRoute, RouteNode, RouteTask, RouteEvidence } from './components/learning/routes'
 export type { LearningRepository } from '@lubook/learning'
+export { loadECharts } from './echarts'
 export { default as PortalHome } from './components/brand/PortalHome.vue'
 export { default as BrandMark } from './components/brand/BrandMark.vue'
 export type {

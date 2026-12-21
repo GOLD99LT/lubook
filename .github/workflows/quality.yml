@@ -252,6 +252,19 @@ jobs:
       - name: Offline browser smoke
         run: pnpm test:browser:offline --dir dist --app embedded
 
+      - name: Hardware RC placement contract
+        run: python -m unittest discover -s packages/tooling/test -p test_hardware_supplements.py
+
+      - name: Build hardware offline page
+        run: |
+          python packages/tooling/src/freeze_manifest.py --app hardware
+          python packages/tooling/src/build_single_html.py --app hardware --manifest .generated/hardware-content-manifest.json
+
+      - name: Hardware RC browser flow
+        env:
+          RELEASE_BASE: ${{ inputs.vp_base || '/' }}
+        run: pnpm test:browser:hardware-rc --dir .bundle --base "$RELEASE_BASE" --offline dist/hardware.html
+
       - name: Upload release bundle
         uses: actions/upload-artifact@v4
         with:

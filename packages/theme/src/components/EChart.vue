@@ -5,21 +5,14 @@
 // 只有含 ```echarts 围栏的页面才会拉取，门户与纯文字章节不受影响。
 import { onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import { useData } from 'vitepress'
-
-type EChartsModule = typeof import('echarts')
+import { loadECharts } from '../echarts'
 
 const props = defineProps<{ option: Record<string, any> }>()
 
 const el = ref<HTMLDivElement | null>(null)
 let chart: import('echarts').ECharts | null = null
-let echartsMod: EChartsModule | null = null
 let unmounted = false
 const { isDark } = useData()
-
-async function loadECharts(): Promise<EChartsModule> {
-  if (!echartsMod) echartsMod = await import('echarts')
-  return echartsMod
-}
 
 async function render() {
   if (unmounted || !el.value) return

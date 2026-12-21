@@ -1,0 +1,27 @@
+[
+  {
+    "chapter": "basics/capacitor-rc.md",
+    "after": "# 电容原理与 RC 时间常数 Capacitor & RC Time Constant",
+    "fragment": "rc-intro.md"
+  },
+  {
+    "chapter": "basics/capacitor-rc.md",
+    "after": "其中 $E$ 是储能（J），$C$ 是容量（F），$V$ 是电容两端电压（V）。注意能量与电压是**平方关系**：电压翻倍，储能变四倍。",
+    "fragment": "rc-energy-errata.md"
+  },
+  {
+    "chapter": "basics/capacitor-rc.md",
+    "before": "## 5. 工程含义",
+    "fragment": "rc-lab.md"
+  },
+  {
+    "chapter": "practice/oscilloscope.md",
+    "before": "### 2.3 探头：1X 与 10X 是两种完全不同的负载",
+    "fragment": "scope-rise-time-errata.md"
+  },
+  {
+    "chapter": "appendix/breadboard-experiments.md",
+    "before": "## 实验 7：BJT 三极管开关",
+    "fragment": "pwm-ripple-errata.md"
+  }
+]

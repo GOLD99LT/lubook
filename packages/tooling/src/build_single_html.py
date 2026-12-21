@@ -14,10 +14,12 @@ build_single_html.py — 把指定 app 的 Markdown 手册构建为单个自包�
 manifest 缺失时维持现状自解析，不重写 Markdown（ARCHITECTURE §6）。
 """
 import os, re, sys, json, base64, hashlib, html as H, posixpath
+from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from paths_util import (REPO_ROOT, DEFAULT_SRC, DEFAULT_VENDOR,
-                        DEFAULT_OUT_DIST, add_common_args)
+                        DEFAULT_OUT_DIST, add_common_args, app_src)
+from hardware_supplements import RC_ANCHOR, RC_CHAPTER, load_hardware_supplements
 
 ROOT = REPO_ROOT
 DOCS = DEFAULT_SRC
@@ -450,8 +452,13 @@ def parse_blocks(lines, base_dir):
             # 站内锚点全部失效（在线 VitePress 是有 id 的）。这里按 VitePress 的
             # 口径做一个稳定 slug，并在章内去重。
             htext = m.group(2)
-            hid = heading_id(htext)
-            out.append('<h%d id=%s>%s</h%d>' % (lvl, json.dumps(hid), inline(htext), lvl)); i += 1; continue
+            explicit = re.fullmatch(r'(.*?)\s+\{#([a-z][a-z0-9-]*)\}', htext)
+            if explicit:
+                htext, hid = explicit.groups()
+            else:
+                hid = heading_id(htext)
+            focusable = ' tabindex="-1"' if hid == RC_ANCHOR else ''
+            out.append('<h%d id=%s%s>%s</h%d>' % (lvl, json.dumps(hid), focusable, inline(htext), lvl)); i += 1; continue
         if re.match(r'^(-{3,}|\*{3,})$', s):
             out.append('<hr>'); i += 1; continue
         # 表格
@@ -519,11 +526,12 @@ def parse_blocks(lines, base_dir):
         i = j
     return '\n'.join(out)
 
-def md_to_html(card):
+def md_to_html(card, supplemented_source=None):
     _HEADING_IDS.clear()   # 每章独立编号，避免跨章去重串味
     _INLINE_BASE[0] = card['base_dir']
     _INLINE_REL[0] = card['rel']
-    return parse_blocks(card['body'].splitlines(), card['base_dir'])
+    body = card['body'] if supplemented_source is None else split_frontmatter(supplemented_source)[1]
+    return parse_blocks(body.splitlines(), card['base_dir'])
 
 # ============================================================
 # 页面样式
@@ -735,6 +743,7 @@ __VENDOR__
     <header class="topbar">
       <button class="icon-btn" id="menuBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>
       <div class="crumb" id="crumb"></div>
+      __RC_ENTRY__
       <button class="icon-btn" id="starBtn" title="收藏"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12,2 15,9 22,9.5 16.8,14.2 18.5,21.5 12,17.6 5.5,21.5 7.2,14.2 2,9.5 9,9"/></svg></button>
       <button class="icon-btn" id="learnedBtn" title="标记已学"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="4,12.5 9.5,18 20,6.5"/></svg></button>
     </header>
@@ -748,7 +757,7 @@ __VENDOR__
 <script>window.SLUG_TO_REL=__SLUGMAP__;</script>
 <script>window.SEARCH_DATA=__SEARCH__;</script>
 <script>window.LEARNING_ROUTE=__ROUTE__;</script>
-<script>__RUNTIME__</script>
+<script__RUNTIME_TYPE__>__RUNTIME__</script>
 </body>
 </html>
 """
@@ -844,6 +853,8 @@ const NOTES_TOTAL_MAX = 5 * 1024 * 1024;
 /* ADR-0007 §6：单键 {schemaVersion, appId, progress, favorites, notes}，与在线同构 */
 const state = { progress: {}, readingStatus: {}, favorites: {}, notes: {}, tasks: {} };
 let charts = [];
+let chartCard = null;
+let disposeRcLab = null;
 const $ = s => document.querySelector(s);
 
 function persist(){
@@ -981,13 +992,34 @@ function renderTex(){
 }
 
 /* ---- ECharts ---- */
-function initCharts(){
-  charts.forEach(c => c.dispose()); charts = [];
-  document.querySelectorAll('.echarts-src').forEach(pre => {
-    const fig = pre.closest('.fig'); const box = fig.querySelector('.chart-box');
-    try { const c = echarts.init(box); c.setOption(JSON.parse(pre.textContent)); charts.push(c); }
-    catch(e){ console.error('echarts error', e); }
+function activateCardCharts(card){
+  if(!card || chartCard === card) return;
+  disposeRcLab?.();
+  disposeRcLab = null;
+  charts.forEach(chart => chart.dispose());
+  charts = [];
+  chartCard = card;
+  card.querySelectorAll('.echarts-src').forEach(pre => {
+    const box = pre.closest('.fig').querySelector('.chart-box');
+    if(!box.clientWidth || !box.clientHeight) return;
+    let chart;
+    try {
+      chart = echarts.init(box);
+      chart.setOption(JSON.parse(pre.textContent));
+      charts.push(chart);
+    } catch(error){
+      chart?.dispose();
+      console.error('echarts error', error);
+    }
   });
+  const lab = card.querySelector('[data-rc-lab]');
+  if(lab && typeof mountRcLab === 'function'){
+    disposeRcLab = mountRcLab(lab, { loadECharts: async () => window.echarts });
+  }
+}
+
+function resizeVisibleCharts(){
+  if(chartCard?.clientWidth) charts.forEach(chart => chart.resize());
 }
 
 function routeChapterId(node){ return node && node.chapterIds && node.chapterIds[0]; }
@@ -1131,7 +1163,16 @@ function bindNotes(){
 }
 
 /* ---- 路由（hash 可为锚点 id，也兼容裸 relativePath）---- */
+function navigateToHash(hash){
+  if(location.hash === hash) route();
+  else location.hash = hash;
+}
+
 function route(){
+  if($('#searchPanel').classList.contains('show')){
+    $('#searchInput').value = '';
+    doSearch('');
+  }
   const raw = decodeURIComponent(location.hash.slice(1));
   /* 章节锚点 + 可选标题片段：#<anchor>!<headingId> */
   const sep = raw.indexOf('!');
@@ -1140,7 +1181,8 @@ function route(){
   const target = CARDS.find(x => x.anchor === cardKey || x.id === cardKey);
   if(!target){
     /* 不是章节锚点：按同页标题锚点滚动，不切换章节 */
-    const el = document.getElementById(raw);
+    const active = document.querySelector('.card.show');
+    const el = raw && (active?.querySelector('#' + CSS.escape(raw)) || document.getElementById(raw));
     if(el){ el.scrollIntoView({block: 'start'}); return; }
   }
   const c = target || CARDS[0];
@@ -1151,14 +1193,15 @@ function route(){
   $('#crumb').innerHTML = c.part + ' / <b>' + c.title + '</b>';
   $('#learnedBtn').classList.toggle('on', !!state.progress[c.id]);
   $('#starBtn').classList.toggle('on', !!state.favorites[c.id]);
-  if(frag){
-    const el = document.getElementById(frag);
-    if(el){ setTimeout(() => el.scrollIntoView({block: 'start'}), 20); }
-    else { window.scrollTo(0, 0); }
+  const card = cardEl(c.anchor);
+  activateCardCharts(card);
+  const fragment = frag && card?.querySelector('#' + CSS.escape(frag));
+  if(fragment){
+    fragment.scrollIntoView({block: 'start'});
+    if(fragment.matches('[tabindex="-1"]')) fragment.focus({preventScroll: true});
   } else {
     window.scrollTo(0, 0);
   }
-  setTimeout(() => charts.forEach(x => x.resize()), 60);
 }
 
 /* ---- 搜索 ---- */
@@ -1166,7 +1209,13 @@ function escRe(s){ return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
 function doSearch(kw){
   kw = kw.trim();
   const reader = $('#reader'), panel = $('#searchPanel');
-  if(!kw){ panel.classList.remove('show'); reader.style.display = 'block'; return; }
+  if(!kw){
+    const wasSearching = panel.classList.contains('show');
+    panel.classList.remove('show');
+    reader.style.display = 'block';
+    if(wasSearching) resizeVisibleCharts();
+    return;
+  }
   const k = kw.toLowerCase();
   const hits = CARDS.filter(c =>
     (c.title + ' ' + (c.tags||[]).join(' ') + ' ' + c.part + ' ' + c.text).toLowerCase().includes(k));
@@ -1185,7 +1234,10 @@ function doSearch(kw){
   });
   panel.innerHTML = html;
   panel.querySelectorAll('.s-result').forEach(el =>
-    el.onclick = () => { $('#searchInput').value = ''; location.hash = el.dataset.anchor; });
+    el.onclick = () => {
+      $('#sidebar').classList.remove('open');
+      navigateToHash('#' + el.dataset.anchor);
+    });
 }
 
 /* ---- 深度切换 ---- */
@@ -1351,13 +1403,21 @@ $('#importFile').addEventListener('change', e => {
   e.target.value = '';
 });
 $('#menuBtn').onclick = () => $('#sidebar').classList.toggle('open');
+document.querySelectorAll('a[href^="#"][href$="!rc-lab"]').forEach(link => {
+  link.addEventListener('click', event => {
+    if(event.button !== 0 || event.ctrlKey || event.shiftKey || event.altKey || event.metaKey) return;
+    event.preventDefault();
+    $('#sidebar').classList.remove('open');
+    navigateToHash(link.hash);
+  });
+});
 $('#searchInput').addEventListener('input', e => doSearch(e.target.value));
 $('#learnedBtn').onclick = () => { const id = currentId(); if(id) toggleLearned(id); };
 $('#starBtn').onclick = () => { const id = currentId(); if(id) toggleFav(id); };
 $('#dtAll').onclick = () => setDepth(false);
 $('#dtBasic').onclick = () => setDepth(true);
 window.addEventListener('hashchange', route);
-window.addEventListener('resize', () => charts.forEach(c => c.resize()));
+window.addEventListener('resize', resizeVisibleCharts);
 /* 目录点击（事件委托） */
 document.getElementById('tree').addEventListener('click', e => {
   const item = e.target.closest('.tree-item');
@@ -1369,7 +1429,7 @@ document.getElementById('tree').addEventListener('click', e => {
 });
 
 boot();
-renderLearningRoute(); renderTex(); initCharts(); bindNotes(); refreshMarks(); route();
+renderLearningRoute(); renderTex(); bindNotes(); refreshMarks(); route();
 """
 
 # ============================================================
@@ -1563,8 +1623,16 @@ def main():
     # 对账放在写盘之前：对账不通过就不产出成品，避免留下"看起来构建成功"的坏产物。
     reconcile_with_manifest(cards, args.manifest, args.allow_missing_manifest)
 
+    source_dir = Path(DOCS).resolve()
+    supplement_dir = source_dir.parent / 'supplements'
+    supplements = {}
+    lab_enabled = False
+    if app == 'hardware' and (source_dir == Path(app_src(app)).resolve() or supplement_dir.is_dir()):
+        supplements = load_hardware_supplements(source_dir, supplement_dir)
+        lab_enabled = RC_CHAPTER in REL_TO_ANCHOR and RC_CHAPTER in supplements
+
     for c in cards:
-        c['html'] = md_to_html(c)
+        c['html'] = md_to_html(c, supplements.get(c['rel']))
     tree = build_tree(cards)
     card_html = ''.join(build_card(c, i, len(cards), cards)
                         for i, c in enumerate(cards))
@@ -1574,13 +1642,23 @@ def main():
     brand_js = json.dumps({'app': app, 'storePrefix': brand['storePrefix'],
                            'contentRevision': revision}, ensure_ascii=False)
     slug_js = json.dumps(SLUG_TO_REL, ensure_ascii=False)
+    css = CSS_STR
+    runtime = RUNTIME_JS
+    rc_entry = ''
+    if lab_enabled:
+        css += '\n' + (supplement_dir / 'rc-lab.css').read_text(encoding='utf-8')
+        module = (supplement_dir / 'rc-lab.mjs').read_text(encoding='utf-8')
+        runtime = module.replace('</script', r'<\/script') + '\n' + runtime
+        href = '#%s!%s' % (REL_TO_ANCHOR[RC_CHAPTER], RC_ANCHOR)
+        rc_entry = f'<a class="rc-offline-entry" href="{attr_escape(href)}">RC 实训</a>'
     page = (PAGE_TEMPLATE
             .replace('__HTML_TITLE__', H.escape(brand['htmlTitle']))
             .replace('__BOOK_TITLE__', H.escape(brand['book']))
             .replace('__BOOK_EN__', H.escape(brand['en']))
             .replace('__SERIES__', H.escape(brand['series']))
             .replace('__VENDOR__', load_vendor())
-            .replace('__CSS__', CSS_STR)
+            .replace('__CSS__', css)
+            .replace('__RC_ENTRY__', rc_entry)
             .replace('__TREE__', tree)
             .replace('__CARDS__', card_html)
                     .replace('__SEARCH__', json.dumps(search, ensure_ascii=False))
@@ -1588,7 +1666,8 @@ def main():
             .replace('__ROUTE_PANEL__', '')
             .replace('__BRAND__', brand_js)
             .replace('__SLUGMAP__', slug_js)
-            .replace('__RUNTIME__', RUNTIME_JS))
+            .replace('__RUNTIME_TYPE__', ' type="module"' if lab_enabled else '')
+            .replace('__RUNTIME__', runtime))
     os.makedirs(DIST, exist_ok=True)
     out = os.path.join(DIST, '%s.html' % app)
     open(out, 'w', encoding='utf-8').write(page)

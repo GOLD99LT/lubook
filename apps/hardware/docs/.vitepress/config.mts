@@ -2,6 +2,7 @@
 // sidebar 为预构建生成物（gen:sidebar）；nav 用 content.config 的固定导航。
 import { defineBookConfig } from '@lubook/shared-config'
 import sidebar from './sidebar.generated.mjs'
+import { configureHardwareSupplements } from './supplements.mts'
 import {
   APP_ID,
   TITLE,
@@ -12,7 +13,7 @@ import {
   SOCIAL_LINKS
 } from '../../content.config'
 
-export default defineBookConfig({
+const config = defineBookConfig({
   appId: APP_ID,
   title: TITLE,
   description: DESCRIPTION,
@@ -22,3 +23,14 @@ export default defineBookConfig({
   socialLinks: SOCIAL_LINKS,
   favicon: FAVICON
 })
+
+const baseMarkdown = config.markdown?.config
+config.markdown = {
+  ...config.markdown,
+  config(md) {
+    baseMarkdown?.(md)
+    configureHardwareSupplements(md)
+  }
+}
+
+export default config

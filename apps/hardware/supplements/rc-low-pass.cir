@@ -1,0 +1,36 @@
+* RC low-pass lab (ngspice). R = 1 kohm, C = 1 uF.
+* The open branch has no added resistive load; the loaded branch has RL = 1k.
+* All source levels are 0 to 5 V. AC 1 normalizes the frequency response.
+Vstep step_in 0 DC 0 AC 1 PULSE(0 5 1m 1n 1n 10m 20m)
+Rstep_open step_in step_open 1k
+Cstep_open step_open 0 1u
+Rstep_load step_in step_load 1k
+Cstep_load step_load 0 1u
+Rstep_outload step_load 0 1k
+
+Vpwm pwm_in 0 DC 0 PULSE(0 5 1m 1n 1n 500u 1m)
+Rpwm_open pwm_in pwm_open 1k
+Cpwm_open pwm_open 0 1u
+Rpwm_load pwm_in pwm_load 1k
+Cpwm_load pwm_load 0 1u
+Rpwm_outload pwm_load 0 1k
+
+.control
+tran 1u 37m 0 2u
+* First 50 Hz edge: each branch uses its own 10% and 90% levels.
+meas tran rise_open TRIG v(step_open) VAL=0.5 RISE=1 TARG v(step_open) VAL=4.5 RISE=1
+meas tran rise_load TRIG v(step_load) VAL=0.25 RISE=1 TARG v(step_load) VAL=2.25 RISE=1
+meas tran high_open FIND v(step_open) AT=10.9m
+meas tran high_load FIND v(step_load) AT=10.9m
+* Five complete 1 kHz periods after at least 30 unloaded time constants.
+meas tran ripple_open PP v(pwm_open) FROM=31.25m TO=36.25m
+meas tran ripple_load PP v(pwm_load) FROM=31.25m TO=36.25m
+
+ac dec 100 1 100k
+let gain_open = mag(v(step_open))
+let gain_load = mag(v(step_load))
+* The thresholds are 1/sqrt(2) and 0.5/sqrt(2), respectively.
+meas ac cutoff_open WHEN gain_open=0.7071067812 FALL=1
+meas ac cutoff_load WHEN gain_load=0.3535533906 FALL=1
+.endc
+.end

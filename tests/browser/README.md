@@ -35,8 +35,18 @@ fixture 只用于浏览器验收，不修改 `@lubook/learning` 的仓储契约�
 离线单文件浏览器验收：
 
 ```powershell
-corepack pnpm -F @lubook/embedded offline
+corepack pnpm offline:embedded
 corepack pnpm test:browser:offline --dir dist --app embedded
 ```
 
 这条检查会打开 `dist/embedded.html`，点击第一条路线任务，确认任务状态写入本地存储并在刷新后恢复。
+
+硬件 RC 实训在同一轮检查网页和离线单文件。先构建与 `--base` 对应的 bundle，再执行下列命令。
+
+```powershell
+python packages/tooling/src/freeze_manifest.py --app hardware
+python packages/tooling/src/build_single_html.py --app hardware --manifest .generated/hardware-content-manifest.json
+corepack pnpm test:browser:hardware-rc --dir .bundle --base /lubook/ --offline dist/hardware.html --screenshots
+```
+
+CI 在上传 bundle 前执行这套检查。加 `--screenshots` 可将验收截图写入 `.shots/hardware-rc-flow/`。

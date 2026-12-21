@@ -26,6 +26,7 @@
 | [ADR-0018](ADR-0018-learning-routes-and-evidence.md) | 学习路线与实践证据契约 | Accepted |
 | [ADR-0020](ADR-0020-stm32f4-reproducible-example.md) | STM32F4 可复现工程样例 | Accepted |
 | [ADR-0021](ADR-0021-learning-route-experience.md) | 学习路线与任务体验的在线离线一致性 | Accepted |
+| [ADR-0022](ADR-0022-hardware-rc-supplements.md) | 硬件分册 RC 实训和章内勘误 | Accepted |
 
 ## 规则
 

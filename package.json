@@ -31,6 +31,7 @@
     "bundle:pages": "python packages/tooling/src/build_pages_bundle.py --vp-base /lubook/",
     "bundle:cloudflare": "python packages/tooling/src/build_pages_bundle.py --vp-base /",
     "test:browser": "node tests/browser/smoke.mjs",
+    "test:browser:hardware-rc": "node tests/browser/hardware-rc-flow.mjs",
     "release:verify": "python packages/tooling/src/release.py --verify .bundle/release.json",
     "dev:embedded": "pnpm -F @lubook/embedded docs:dev",
     "build:embedded": "pnpm -F @lubook/embedded docs:build",

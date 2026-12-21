@@ -207,6 +207,7 @@ corepack pnpm release:verify
 corepack pnpm test:browser --dir .bundle --base /lubook/ --learning-fixture tests/browser/fixtures/learning-roundtrip.json
 corepack pnpm offline:embedded
 corepack pnpm test:browser:offline --dir dist --app embedded
+corepack pnpm test:browser:hardware-rc --dir .bundle --base /lubook/ --offline dist/hardware.html
 python -m unittest discover -s packages/tooling/test -p "test_*.py"
 ```
 

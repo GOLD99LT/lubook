@@ -2,11 +2,11 @@
 
 > 这是项目唯一的“现在到哪了”入口。历史状态保存在 [`docs/history/`](docs/history/)。本文件记录代码基线、可复现验证结果、已知限制和下一步工作。章节数量、字数和 SVG 数量只能作为规模指标，不能单独作为完成判据。
 
-- 最后更新：2026-11-24
-- 代码基线：`e1a593ad145f861748fb4dba6692b3d0f0da52d8`（第一版三阶段重构本地基线）
+- 最后更新：2026-12-01
+- 代码基线：`dab4e4ca0ebf72ccef3107b0d676c32f07792583`。本文件还记录该工作树中的硬件 RC 实训首版。
 - 当前工作分支：`codex/lubook-baseline-and-contracts`
-- 本次基线验证：`corepack pnpm verify:all`、`corepack pnpm bundle:pages`、`corepack pnpm release:verify` 和带 fixture 的 `test:browser` 均通过
-- 验证环境：Node 24、pnpm 12.11.2、Python 3.14；CI 目标为 Node 22、Python 3.11+
+- 本次本地验证使用 `/lubook/` 作为构建 base。`verify:all`、bundle 组装、`release:verify`、带学习 fixture 的整站浏览器冒烟，以及嵌入式离线冒烟均通过。
+- 验证环境：Node 24.19.0、Corepack pnpm 12.11.2、Python 3.14.7。CI 使用仓库固定的 Node 22 与 Python 3.11。
 
 ## 1. 四个 app 的交付状态
 
@@ -24,12 +24,13 @@
 | 能力 | 状态 | 本次证据 |
 |---|---|---|
 | 在线 VitePress 构建 | 本地验证 | `verify:all` 完成 portal、embedded、embedded-linux、hardware 构建 |
-| Markdown 质量门禁 | 本地验证 | 四个 app 的 manifest、路由、链接、数学和 SVG 检查均为 0 失败 |
-| 离线单文件 | 本地验证 | 四个内容 app 均完成 manifest 对账，章节数和图片数一致 |
+| Markdown 质量门禁 | 本地验证 | 三个内容分册的 manifest、路由、链接、数学和 SVG 检查均为 0 失败 |
+| 离线单文件 | 本地验证 | 三个内容分册均完成 manifest 对账，原文章节数和图片引用数一致 |
 | 学习数据仓储 | 本地验证 | `130 passed, 0 failed`，覆盖迁移、隔离、导入导出和存储失败 |
 | 路由稳定性 | 本地验证 | hardware 141、embedded 43、embedded-linux 36 条快照零差异 |
 | app registry | 本地验证 | `apps/registry.json` 严格校验目录、package.json、SUMMARY 和质量策略 |
-| 浏览器冒烟 | 本地验证 | bundle smoke 覆盖门户、三个内容 app、代表章、资源失败、移动端、路线任务点击与刷新恢复；离线 smoke 覆盖 `dist/embedded.html` 路线任务刷新恢复 |
+| 浏览器冒烟 | 本地验证 | 整站 smoke、学习 fixture、嵌入式离线 smoke 均通过。`test:browser:hardware-rc` 的 9 个场景通过，覆盖实训入口、键盘、断网、图表生命周期和学习数据恢复。 |
+| 硬件 RC 低通实训 | 本地验证 | 网页及离线共用接线图、互动数据和网表。ngspice 47 的八项读数已核对，台架和读者试读待记录。见 [复核报告](docs/reviews/hardware-rc-pilot.md)。 |
 | 真实工程样例 | STM32F4 第一版已接入 | `examples/embedded/stm32f4-blinky` 有源码、startup、linker、构建脚本和 static fallback；当前环境缺少 Arm 工具链与 CMake，暂无真实 ELF/硬件证据 |
 | 发布追溯 | 本地验证 | `.bundle/release.json` 记录 commit、manifest、路由快照和离线摘要，`release:verify` 与 bundle smoke 已接入 |
 
@@ -58,6 +59,7 @@ MCU 纵向试点固定 STM32F4 主线。嵌入式 Linux 纵向试点固定 QEMU 
 1. 在具备 Arm GNU Toolchain、CMake 和开发板的环境补充 STM32F4 的 build 与 hardware 证据。
 2. 以同一契约评估 QEMU AArch64 纵向样例，先补需求证据和 ADR。
 3. 发布前按 [`docs/RELEASE-CHECKLIST.md`](docs/RELEASE-CHECKLIST.md) 记录线上 HTTP 证据。
+4. 请未读过硬件册的读者试做 RC 实训，收集入口、带载推理和证据辨识的卡点。用低压台架填写实训测量表，依据试读记录决定是否优先补 Buck 或电源去耦。
 
 ## 6. 不变约束
 
@@ -72,4 +74,4 @@ MCU 纵向试点固定 STM32F4 主线。嵌入式 Linux 纵向试点固定 QEMU 
 
 阶段一的 AppContract、学习路线/证据契约、环境检查、release.json 和多 app browser smoke 已落地。阶段二的 STM32F4 路线、工程样例和工具链边界已落地。阶段三的阅读状态、任务状态、证据摘要、在线路线面板、章节任务面板、离线路线面板和学习数据 round-trip 已落地。
 
-本批本地验证命令包括 `corepack pnpm verify:all`、`corepack pnpm bundle:pages`、`corepack pnpm release:verify`、`corepack pnpm test:browser --dir .bundle --base /lubook/ --learning-fixture tests/browser/fixtures/learning-roundtrip.json`、学习仓储测试、路线契约测试和离线路线 parity 测试。
+2026-12-01 本地验证命令包括 `corepack pnpm verify:all`、`corepack pnpm bundle:pages --skip-build`（复用以 `/lubook/` 为 base 的构建产物）、`corepack pnpm release:verify`、带学习 fixture 的 `test:browser`、`test:browser:offline` 与 `test:browser:hardware-rc`。Python 工具测试 36 项通过。

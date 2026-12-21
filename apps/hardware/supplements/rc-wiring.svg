@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 343" role="img" aria-labelledby="rc-wiring-title rc-wiring-desc" font-family="'Noto Sans SC','Microsoft YaHei',sans-serif">
+  <title id="rc-wiring-title">RC 低通示波器接线</title>
+  <desc id="rc-wiring-desc">信号源输出经 R 到 VOUT，电容接在 VOUT 与公共地之间。可将负载电阻与电容并联。CH1 探头尖端接 VIN，CH2 接 VOUT。信号源回线和两个地夹接同一 GND。</desc>
+  <rect x="1" y="1" width="618" height="341" rx="16" fill="#fff" stroke="#c6d3de"/>
+  <g fill="#172a3b">
+    <text x="25" y="37" font-size="23" font-weight="700">双通道测量接线</text>
+    <text x="87" y="296" text-anchor="middle" font-size="16">信号源回线</text>
+    <text x="212" y="296" text-anchor="middle" font-size="16">CH1 地夹</text>
+    <text x="517" y="296" text-anchor="middle" font-size="16">CH2 地夹</text>
+    <text x="333" y="326" text-anchor="middle" font-size="16" font-weight="600">共用 GND</text>
+  </g>
+
+  <g stroke="#154e80" stroke-width="2.2" fill="none">
+    <rect x="152" y="63" width="120" height="42" rx="6" fill="#edf6ff"/>
+    <path d="M212 105v60"/>
+  </g>
+  <g stroke="#78501f" stroke-width="2.2" fill="none">
+    <rect x="400" y="63" width="120" height="42" rx="6" fill="#fff5e5"/>
+    <path d="M460 105v60"/>
+  </g>
+  <g text-anchor="middle" font-size="15" font-weight="600">
+    <text x="212" y="89" fill="#154e80">CH1 尖端</text>
+    <text x="460" y="89" fill="#78501f">CH2 尖端</text>
+  </g>
+
+  <g fill="none" stroke="#2b3a4a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="25" y="142" width="124" height="80" rx="6" fill="#f3f6fa"/>
+    <path d="M149 165h142m62 0h107v43m0 13v42M87 222v41h497M212 263v12m305-12v12"/>
+    <rect x="291" y="153" width="62" height="24" fill="#fff"/>
+    <path d="M440 208h40m-40 13h40" stroke-width="2.6"/>
+    <path d="M460 165h124v44m0 32v22" stroke="#536574" stroke-dasharray="6 5"/>
+    <rect x="574" y="209" width="20" height="32" fill="#fff" stroke="#536574" stroke-dasharray="4 3"/>
+    <path d="M333 263v13m-14 0h28m-23 6h18m-14 6h10"/>
+  </g>
+  <g fill="#2b3a4a">
+    <circle cx="212" cy="165" r="4.5"/>
+    <circle cx="460" cy="165" r="4.5"/>
+    <circle cx="212" cy="263" r="4.5"/>
+    <circle cx="333" cy="263" r="4.5"/>
+    <circle cx="460" cy="263" r="4.5"/>
+    <circle cx="517" cy="263" r="4.5"/>
+    <circle cx="584" cy="263" r="4.5"/>
+  </g>
+  <g fill="#172a3b" font-size="16">
+    <text x="87" y="175" text-anchor="middle" font-weight="600">信号源</text>
+    <text x="87" y="199" text-anchor="middle" font-size="14">0–5 V 方波</text>
+    <text x="225" y="149" fill="#154e80" font-weight="700">VIN</text>
+    <text x="473" y="149" fill="#78501f" font-weight="700">VOUT</text>
+    <text x="322" y="141" text-anchor="middle">R = 1 kΩ</text>
+    <text x="424" y="221" text-anchor="end">C = 1 µF</text>
+    <text x="563" y="199" text-anchor="end" font-size="16">可选并联负载</text>
+    <text x="563" y="231" text-anchor="end" font-size="16">RL = 1 kΩ</text>
+  </g>
+</svg>

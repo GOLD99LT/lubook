@@ -81,7 +81,7 @@ function makeContainerRender(type: string, md: any, titles: Record<string, strin
       const raw = (token.info || '').trim().slice(type.length).trim()
       const title = raw || titles[type]
       // 行内渲染标题（支持 $公式$ / `代码`）
-      const inline = md.renderer.renderInline(md.parseInline(title, {}), md.options, {})
+      const inline = md.renderInline(title, {})
       if (type === 'advanced') {
         return `<details class="hh-container hh-advanced"><summary class="hh-advanced-title">${inline}</summary>\n`
       }
